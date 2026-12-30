@@ -1,0 +1,1647 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KISEBOARD — 우리들의 생각과 결과물을 공유해보자</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- QR 코드 생성 라이브러리 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <!-- Inter & Noto Sans KR 웹 폰트 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script>
+    // 블랙 캔버스 + 비비드 네온 컬러 블록(마젠타/오렌지/옐로우/화이트/라임/시안) 디자인 토큰
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            neon: {
+              magenta: '#FF00E5',
+              orange: '#FF3B00',
+              yellow: '#FFEE00',
+              lime: '#C6FF00',
+              cyan: '#00E5FF'
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="font-sans antialiased bg-[#000000] text-white min-h-screen pb-28 selection:bg-[#FFEE00] selection:text-black">
+
+  <!-- 미리보기 모드 안내 배너 -->
+  <div id="demoBanner" class="hidden bg-[#111113] border-b border-white/10 text-white/85 text-xs sm:text-sm font-medium text-center px-4 py-2.5">
+    <span class="inline-flex items-center gap-2 flex-wrap justify-center">
+      <span class="px-2 py-0.5 rounded bg-[#FF3B00] text-black text-[11px] font-black tracking-wide">PREVIEW</span>
+      <span>미리보기 모드입니다. 코드 상단의 <code class="px-1.5 py-0.5 rounded bg-white/10 font-mono text-xs text-[#FFEE00]">API_URL</code>에 Apps Script 주소를 넣으면 구글 시트·드라이브와 실시간 연동됩니다.</span>
+    </span>
+  </div>
+
+  <!-- 블랙 캔버스 미니멀 상단 내비게이션 -->
+  <header class="sticky top-0 z-40 bg-black/85 backdrop-blur-xl border-b border-white/15">
+    <div class="max-w-[1280px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <!-- 좌측 브랜드 로고 & 빠른 카테고리 내비 -->
+      <div class="flex items-center gap-6 min-w-0">
+        <a href="#" id="logoResetBtn" class="flex items-center gap-2.5 flex-shrink-0 group">
+          <span class="w-3 h-3 rounded-sm bg-[#FF3B00] rotate-12 group-hover:rotate-45 transition-transform"></span>
+          <span id="navBrandText" class="text-base sm:text-lg font-black tracking-tight text-white">KISEBOARD</span>
+        </a>
+
+        <!-- 데스크톱 상단 카테고리 탭 -->
+        <nav id="topNavCategories" class="hidden lg:flex items-center gap-1 text-sm font-bold text-white/60"></nav>
+      </div>
+
+      <!-- 우측 액션 바 -->
+      <div class="flex items-center gap-2">
+        <button id="refreshBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-white/20 bg-white/5 hover:bg-white/15 text-xs sm:text-sm font-bold text-white transition-all active:scale-95" title="새로고침">
+          <svg class="w-3.5 h-3.5 text-white/75" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          <span class="hidden sm:inline">새로고침</span>
+        </button>
+
+        <button id="openPresentBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-white/20 bg-white/5 hover:border-[#FF00E5] hover:bg-[#FF00E5] hover:text-black text-xs sm:text-sm font-extrabold text-white transition-all active:scale-95">
+          <span class="w-2 h-2 rounded-full bg-[#FF00E5]"></span>
+          <span>발표 모드</span>
+        </button>
+
+        <button id="qrOpenBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-[#FFEE00] text-black text-xs sm:text-sm font-extrabold transition-all active:scale-95">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
+          </svg>
+          <span>QR 공유</span>
+        </button>
+
+        <button id="headerWriteBtn" type="button" class="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#FF3B00] hover:bg-[#ff521f] text-black text-sm font-black transition-all active:scale-95">
+          <span>+ 글 올리기</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 새 글 알림 배너 (재생 끊김 방지용) -->
+  <div id="newPostsBar" class="hidden sticky top-20 z-30 flex justify-center px-4 mt-3 pointer-events-none">
+    <button id="applyNewPostsBtn" type="button" class="pointer-events-auto inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#FFEE00] text-black text-xs sm:text-sm font-black shadow-xl shadow-[#FFEE00]/20 hover:scale-105 transition-all active:scale-95">
+      <span class="w-2 h-2 rounded-full bg-[#FF3B00] animate-ping"></span>
+      <span id="applyNewPostsLabel">새 카드가 올라왔습니다 · 눌러서 보기</span>
+    </button>
+  </div>
+
+  <!-- 볼드 블랙 히어로 + 네온 수치 요약 -->
+  <section class="bg-black border-b border-white/15">
+    <div class="max-w-[1280px] mx-auto px-4 sm:px-6 py-10 sm:py-14">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
+        <!-- 좌측 임팩트 타이포그래피 히어로 -->
+        <div class="lg:col-span-7 space-y-4">
+          <div class="font-mono text-xs tracking-[0.22em] text-white/50 uppercase">[ LIVE ARCHIVE ]</div>
+          <h1 id="boardTitleText" class="text-3xl sm:text-5xl lg:text-[52px] font-black tracking-[-0.04em] leading-[1.12] text-white">
+            우리들의 생각과 <span class="inline-block px-2.5 py-0.5 rounded-lg bg-[#FF3B00] text-black -rotate-1">결과물</span>을<br class="hidden sm:inline" /> 공유해보자
+          </h1>
+          <p id="boardSubtitleText" class="text-sm sm:text-base text-white/65 leading-relaxed max-w-xl">
+            사진, 영상, 음악, 문서, 링크를 QR 스캔 한 번으로 바로 올리고 서로의 카드에 댓글로 피드백을 남겨 보세요.
+          </p>
+        </div>
+
+        <!-- 우측 비비드 컬러 포인트 통계 블록 -->
+        <div class="lg:col-span-5">
+          <div class="grid grid-cols-3 gap-3">
+            <div class="rounded-2xl bg-[#111113] border border-[#FF00E5]/50 p-4 flex flex-col justify-between">
+              <span class="font-mono text-[11px] font-bold text-[#FF00E5]">01 CARDS</span>
+              <div class="mt-3 flex items-baseline gap-1">
+                <span id="statTotalPosts" class="font-mono text-2xl sm:text-3xl font-black text-white">0</span>
+                <span class="text-xs font-bold text-white/50">개</span>
+              </div>
+            </div>
+            <div class="rounded-2xl bg-[#111113] border border-[#FF3B00]/55 p-4 flex flex-col justify-between">
+              <span class="font-mono text-[11px] font-bold text-[#FF3B00]">02 MEDIA</span>
+              <div class="mt-3 flex items-baseline gap-1">
+                <span id="statMediaCount" class="font-mono text-2xl sm:text-3xl font-black text-white">0</span>
+                <span class="text-xs font-bold text-white/50">건</span>
+              </div>
+            </div>
+            <div class="rounded-2xl bg-[#111113] border border-[#FFEE00]/55 p-4 flex flex-col justify-between">
+              <span class="font-mono text-[11px] font-bold text-[#FFEE00]">03 NOTES</span>
+              <div class="mt-3 flex items-baseline gap-1">
+                <span id="statCommentCount" class="font-mono text-2xl sm:text-3xl font-black text-white">0</span>
+                <span class="text-xs font-bold text-white/50">개</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 필터 · 검색 · 보기 전환 컨트롤 바 -->
+  <section class="max-w-[1280px] mx-auto px-4 sm:px-6 pt-7 pb-5">
+    <div class="rounded-2xl bg-[#0E0E10] border border-white/15 p-4 sm:p-5 space-y-4">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <!-- 카테고리 필터 칩 -->
+        <div id="categoryChips" class="flex flex-wrap items-center gap-2"></div>
+
+        <!-- 검색 + 레이아웃 전환 -->
+        <div class="flex items-center gap-2 w-full md:w-auto">
+          <div class="relative flex-1 md:w-64">
+            <svg class="w-4 h-4 text-white/45 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+            <input id="searchInput" type="text" placeholder="작성자, 제목, 파일명 검색..." class="w-full pl-10 pr-4 py-2 rounded-lg bg-black border border-white/20 focus:border-[#FFEE00] text-sm text-white placeholder-white/40 outline-none transition-all" />
+          </div>
+
+          <button id="layoutToggleBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-white/20 bg-black hover:bg-white hover:text-black text-xs font-extrabold text-white flex-shrink-0 transition-all" title="보기 방식 전환">
+            <span id="layoutToggleText">담벼락</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 미디어 유형 필터 & 결과 카운트 -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-white/10">
+        <div id="mediaFilterChips" class="flex flex-wrap items-center gap-1.5">
+          <button type="button" data-media="all" class="media-chip px-3 py-1.5 rounded-lg text-xs font-bold transition-all">전체 유형</button>
+          <button type="button" data-media="image" class="media-chip px-3 py-1.5 rounded-lg text-xs font-bold transition-all">이미지</button>
+          <button type="button" data-media="video" class="media-chip px-3 py-1.5 rounded-lg text-xs font-bold transition-all">영상</button>
+          <button type="button" data-media="audio" class="media-chip px-3 py-1.5 rounded-lg text-xs font-bold transition-all">음악·오디오</button>
+          <button type="button" data-media="file" class="media-chip px-3 py-1.5 rounded-lg text-xs font-bold transition-all">문서·파일</button>
+          <button type="button" data-media="link" class="media-chip px-3 py-1.5 rounded-lg text-xs font-bold transition-all">링크</button>
+        </div>
+        <div class="font-mono text-xs font-bold text-white/50">
+          SHOWING <span id="postCount" class="text-[#FFEE00] ml-1">0</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 메인 비비드 컬러 블록 보드 -->
+  <main class="max-w-[1280px] mx-auto px-4 sm:px-6 pt-2">
+    <div id="board" class="columns-1 sm:columns-2 lg:columns-3 gap-5"></div>
+
+    <!-- 빈 상태 안내 -->
+    <div id="emptyState" class="hidden rounded-2xl bg-[#0E0E10] border border-dashed border-white/25 text-center py-20 px-6 mt-2">
+      <div class="w-14 h-14 mx-auto rounded-xl bg-[#FFEE00] text-black flex items-center justify-center font-black text-2xl mb-4">
+        +
+      </div>
+      <h3 class="text-lg font-black text-white">아직 등록된 카드가 없어요</h3>
+      <p class="text-sm text-white/60 mt-1.5">오른쪽 아래 [+ 글 올리기] 버튼을 눌러 첫 번째 자료나 생각을 남겨 보세요.</p>
+    </div>
+  </main>
+
+  <!-- 하단 심플 푸터 -->
+  <footer class="max-w-[1280px] mx-auto px-4 sm:px-6 mt-16">
+    <div class="rounded-2xl bg-[#0E0E10] border border-white/15 px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-white/60">
+      <div class="flex items-center gap-2 font-bold text-white/80">
+        <span class="w-2.5 h-2.5 rounded-sm bg-[#FF00E5]"></span>
+        <span>KISEBOARD · Google Sheets &amp; Drive 실시간 협업 보드</span>
+      </div>
+      <div class="font-mono text-white/40">[ MAX 20MB · NO LOGIN · QR READY ]</div>
+    </div>
+  </footer>
+
+  <!-- 우측 하단 플로팅 작성 버튼 -->
+  <button id="openWriteBtn" type="button" class="fixed right-5 bottom-5 sm:right-8 sm:bottom-8 z-40 inline-flex items-center gap-2 px-5 py-3.5 sm:px-6 sm:py-4 rounded-xl bg-[#FFEE00] hover:bg-[#fff44d] text-black font-black text-sm sm:text-base shadow-2xl shadow-[#FFEE00]/25 hover:-translate-y-0.5 active:scale-95 transition-all">
+    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.8" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+    </svg>
+    <span>글 올리기</span>
+  </button>
+
+  <!-- 발표용 전체화면 (프레젠테이션 모드) -->
+  <div id="presentOverlay" class="hidden fixed inset-0 z-50 bg-black text-white flex-col">
+    <div class="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-7 py-3.5 border-b border-white/15 bg-black">
+      <div class="flex items-center gap-3">
+        <span id="presentIndexBadge" class="font-mono px-3.5 py-1 rounded-lg bg-[#FFEE00] text-black text-xs sm:text-sm font-black">01 / 01</span>
+        <span id="presentFilterInfo" class="font-mono text-xs sm:text-sm text-white/55 font-medium hidden sm:inline">[ 전체 카드 ]</span>
+      </div>
+      <div class="flex items-center gap-2 flex-wrap">
+        <button id="pPrevBtn" type="button" class="px-3.5 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-xs sm:text-sm font-bold transition-all active:scale-95">← 이전</button>
+        <button id="pNextBtn" type="button" class="px-3.5 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-xs sm:text-sm font-bold transition-all active:scale-95">다음 →</button>
+        <button id="pRandomBtn" type="button" class="px-4 py-2 rounded-lg bg-[#FF00E5] hover:bg-[#ff33eb] text-black text-xs sm:text-sm font-black transition-all active:scale-95">🎲 랜덤 뽑기</button>
+        <button id="pCloseBtn" type="button" class="px-3.5 py-2 rounded-lg bg-white/10 hover:bg-[#FF3B00] hover:text-black text-xs sm:text-sm font-bold transition-all active:scale-95">✕ 닫기</button>
+      </div>
+    </div>
+
+    <div class="flex-1 min-h-0 max-w-[1360px] w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-[1fr_370px] gap-5 overflow-y-auto lg:overflow-hidden">
+      <div id="presentCardPanel" class="rounded-[22px] bg-white text-black p-6 sm:p-9 overflow-y-auto flex flex-col"></div>
+
+      <aside class="rounded-[22px] bg-[#0E0E10] border border-white/15 p-5 flex flex-col min-h-[320px] lg:min-h-0">
+        <div class="flex items-center justify-between pb-3.5 mb-3.5 border-b border-white/15">
+          <span id="presentCommentsTitle" class="text-sm font-black text-white">💬 댓글 0개</span>
+          <button id="presentLikeBtn" type="button" class="font-mono px-3 py-1.5 rounded-lg bg-white/10 hover:bg-[#FF3B00] hover:text-black text-xs font-black transition-all">♥ 0</button>
+        </div>
+
+        <div id="presentCommentsList" class="flex-1 overflow-y-auto space-y-2.5 mb-4 pr-1"></div>
+
+        <form id="presentCommentForm" class="space-y-2">
+          <div class="flex gap-2">
+            <input id="presentCommentAuthor" type="text" placeholder="이름" maxlength="30" required class="w-24 sm:w-28 px-3 py-2.5 rounded-lg bg-black border border-white/20 text-white placeholder-white/40 text-xs sm:text-sm outline-none focus:border-[#FFEE00]" />
+            <input id="presentCommentText" type="text" placeholder="응원이나 피드백 남기기..." maxlength="500" required class="flex-1 min-w-0 px-3 py-2.5 rounded-lg bg-black border border-white/20 text-white placeholder-white/40 text-xs sm:text-sm outline-none focus:border-[#FFEE00]" />
+          </div>
+          <button id="presentCommentSubmit" type="submit" class="w-full py-2.5 rounded-lg bg-[#FFEE00] hover:bg-[#fff44d] text-black text-sm font-black transition-all">댓글 등록</button>
+        </form>
+      </aside>
+    </div>
+  </div>
+
+  <!-- 새 카드 작성 모달 (다크 네온 스타일) -->
+  <div id="writeModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm items-center justify-center p-4">
+    <div class="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-[22px] bg-[#111113] text-white p-6 sm:p-7 border border-white/20 shadow-2xl">
+      <div class="flex items-center justify-between mb-5">
+        <div>
+          <span class="inline-block px-2.5 py-0.5 rounded bg-[#FF3B00] text-black font-mono text-[11px] font-black mb-1">NEW CARD</span>
+          <h2 class="text-xl font-black tracking-tight">새 카드 올리기</h2>
+        </div>
+        <button id="closeWriteBtn" type="button" class="w-9 h-9 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center font-bold transition-colors">✕</button>
+      </div>
+
+      <form id="postForm" class="space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="authorInput" class="block text-xs font-bold text-white/70 mb-1.5">이름 (닉네임)</label>
+            <input id="authorInput" type="text" placeholder="예: 김하늘" maxlength="30" required class="w-full px-3.5 py-2.5 rounded-lg border border-white/20 bg-black focus:border-[#FFEE00] text-sm text-white placeholder-white/35 outline-none transition-all" />
+          </div>
+          <div>
+            <label for="categorySelect" class="block text-xs font-bold text-white/70 mb-1.5">카테고리</label>
+            <select id="categorySelect" class="w-full px-3.5 py-2.5 rounded-lg border border-white/20 bg-black focus:border-[#FFEE00] text-sm text-white outline-none transition-all"></select>
+          </div>
+        </div>
+
+        <div>
+          <label for="titleInput" class="block text-xs font-bold text-white/70 mb-1.5">제목 (선택)</label>
+          <input id="titleInput" type="text" placeholder="핵심이 드러나는 한 줄 제목" maxlength="80" class="w-full px-3.5 py-2.5 rounded-lg border border-white/20 bg-black focus:border-[#FFEE00] text-sm text-white placeholder-white/35 outline-none transition-all" />
+        </div>
+
+        <div>
+          <label for="contentInput" class="block text-xs font-bold text-white/70 mb-1.5">내용</label>
+          <textarea id="contentInput" rows="4" placeholder="작품 설명, 참고 메모, 소감을 자유롭게 적어 주세요." maxlength="2000" class="w-full px-3.5 py-2.5 rounded-lg border border-white/20 bg-black focus:border-[#FFEE00] text-sm text-white placeholder-white/35 outline-none resize-y transition-all"></textarea>
+        </div>
+
+        <!-- 파일 첨부 드롭존 -->
+        <div>
+          <label class="block text-xs font-bold text-white/70 mb-1.5">미디어 · 파일 첨부 <span class="font-mono text-[#FFEE00] font-bold">(MAX 20MB)</span></label>
+          <div id="uploadTrigger" class="rounded-xl border-2 border-dashed border-white/25 hover:border-[#FF00E5] bg-black hover:bg-[#FF00E5]/10 p-5 text-center cursor-pointer transition-all">
+            <input id="fileInput" type="file" class="hidden" />
+            <div class="w-10 h-10 mx-auto mb-2 rounded-lg bg-[#FF00E5] text-black flex items-center justify-center">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+              </svg>
+            </div>
+            <span class="block text-sm font-extrabold text-white">클릭하거나 파일을 끌어다 놓으세요</span>
+            <p id="fileStatus" class="text-xs text-white/60 mt-1 leading-relaxed">
+              JPG/PNG/GIF · MP4/MOV · MP3/WAV/M4A · PDF/HWP/PPT/ZIP<br />
+              PC에서는 화면 캡처 후 <strong class="text-[#FFEE00]">Ctrl+V</strong> 바로 붙여넣기 가능
+            </p>
+          </div>
+
+          <div id="previewBox" class="hidden mt-3 rounded-xl border border-white/20 p-3 bg-black">
+            <div id="previewContent"></div>
+            <div class="flex items-center justify-between gap-2 mt-2.5 pt-2 border-t border-white/15">
+              <span id="previewMetaText" class="text-xs font-mono font-medium text-white/70 truncate"></span>
+              <button id="removeFileBtn" type="button" class="px-2.5 py-1 rounded bg-[#FF3B00] hover:bg-[#ff5a26] text-black text-xs font-black flex-shrink-0">첨부 삭제</button>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label for="linkInput" class="block text-xs font-bold text-white/70 mb-1.5">링크 첨부 (선택 — 유튜브·쇼츠·대용량 드라이브 영상·웹사이트)</label>
+          <input id="linkInput" type="url" placeholder="https://youtube.com/... 또는 공유 링크" maxlength="500" class="w-full px-3.5 py-2.5 rounded-lg border border-white/20 bg-black focus:border-[#FFEE00] text-sm text-white placeholder-white/35 outline-none transition-all" />
+        </div>
+
+        <!-- 6종 비비드 카드 컬러 선택 -->
+        <div>
+          <label class="block text-xs font-bold text-white/70 mb-2">카드 컬러 블록 선택</label>
+          <div id="colorPalette" class="flex items-center gap-2.5">
+            <button type="button" data-color="lavender" title="핫 마젠타" class="swatch w-8 h-8 rounded-lg bg-[#FF00E5] border-2 border-white ring-2 ring-white/40 scale-110 transition-all"></button>
+            <button type="button" data-color="peach" title="네온 오렌지" class="swatch w-8 h-8 rounded-lg bg-[#FF3B00] border-2 border-transparent hover:scale-110 transition-all"></button>
+            <button type="button" data-color="lemon" title="일렉트릭 옐로우" class="swatch w-8 h-8 rounded-lg bg-[#FFEE00] border-2 border-transparent hover:scale-110 transition-all"></button>
+            <button type="button" data-color="white" title="퓨어 화이트" class="swatch w-8 h-8 rounded-lg bg-[#FFFFFF] border-2 border-transparent hover:scale-110 transition-all"></button>
+            <button type="button" data-color="mint" title="애시드 라임" class="swatch w-8 h-8 rounded-lg bg-[#C6FF00] border-2 border-transparent hover:scale-110 transition-all"></button>
+            <button type="button" data-color="sky" title="일렉트릭 시안" class="swatch w-8 h-8 rounded-lg bg-[#00E5FF] border-2 border-transparent hover:scale-110 transition-all"></button>
+          </div>
+        </div>
+
+        <button id="submitBtn" type="submit" class="w-full py-3.5 rounded-xl bg-[#FFEE00] hover:bg-[#fff44d] text-black font-black text-sm sm:text-base disabled:opacity-50 transition-all">
+          보드에 등록하기 ↗
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- QR 공유 모달 -->
+  <div id="qrModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-[22px] bg-[#111113] text-white p-6 sm:p-7 border border-white/20 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-lg font-black tracking-tight">QR 코드로 바로 참여</h2>
+        <button id="closeQrBtn" type="button" class="w-9 h-9 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold">✕</button>
+      </div>
+      <div class="flex flex-col items-center text-center space-y-4">
+        <div id="qrBox" class="p-4 bg-white rounded-2xl"></div>
+        <p id="qrHelpText" class="text-xs sm:text-sm text-white/65 leading-relaxed">
+          스마트폰 카메라로 스캔하면 로그인 없이 바로 글·미디어 업로드와 댓글 참여가 가능합니다.
+        </p>
+        <div class="w-full flex gap-2">
+          <input id="qrUrlInput" type="text" placeholder="https://..." class="flex-1 px-3.5 py-2 rounded-lg border border-white/20 bg-black font-mono text-xs text-white outline-none focus:border-[#FFEE00]" />
+          <button id="qrUpdateBtn" type="button" class="px-4 py-2 rounded-lg bg-white hover:bg-[#FFEE00] text-black text-xs font-black">적용</button>
+        </div>
+        <div class="w-full grid grid-cols-2 gap-2.5">
+          <button id="copyUrlBtn" type="button" class="py-2.5 rounded-lg border border-white/20 hover:bg-white/10 text-sm font-bold text-white transition-colors">링크 복사</button>
+          <button id="downloadQrBtn" type="button" class="py-2.5 rounded-lg bg-[#FF00E5] hover:bg-[#ff33eb] text-black text-sm font-black transition-colors">QR 이미지 저장</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 관리자 비밀번호 확인 커스텀 모달 -->
+  <div id="pinModal" class="hidden fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-[22px] bg-[#111113] text-white p-6 border border-white/20 shadow-2xl">
+      <div class="flex items-center justify-between mb-2">
+        <h3 id="pinModalTitle" class="text-base font-black">관리자 확인</h3>
+        <button id="closePinBtn" type="button" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold text-sm">✕</button>
+      </div>
+      <p id="pinModalDesc" class="text-xs sm:text-sm text-white/65 mb-4">삭제하려면 관리자 비밀번호를 입력하세요.</p>
+      <form id="pinForm" class="space-y-3">
+        <input id="pinInput" type="password" inputmode="numeric" placeholder="관리자 비밀번호 (미리보기: 1234)" required class="w-full px-4 py-2.5 rounded-lg border border-white/20 bg-black focus:border-[#FF3B00] text-sm text-white outline-none" />
+        <div class="grid grid-cols-2 gap-2">
+          <button id="cancelPinBtn" type="button" class="py-2.5 rounded-lg border border-white/20 hover:bg-white/10 text-sm font-bold text-white/80">취소</button>
+          <button id="confirmPinBtn" type="submit" class="py-2.5 rounded-lg bg-[#FF3B00] hover:bg-[#ff5a26] text-black text-sm font-black">삭제하기</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 이미지 확대 라이트박스 -->
+  <div id="lightbox" class="hidden fixed inset-0 z-[70] bg-black/95 backdrop-blur-md items-center justify-center p-4 cursor-zoom-out">
+    <img id="lightboxImg" alt="확대 이미지" class="max-w-[94vw] max-h-[90vh] rounded-2xl border border-white/15 shadow-2xl object-contain" />
+  </div>
+
+  <!-- 하단 플로팅 토스트 메시지 -->
+  <div id="toast" class="fixed left-1/2 bottom-24 -translate-x-1/2 translate-y-4 opacity-0 pointer-events-none z-[80] px-5 py-2.5 rounded-lg bg-[#FFEE00] text-black text-xs sm:text-sm font-black shadow-2xl transition-all duration-300 max-w-[90vw] text-center"></div>
+
+  <script>
+    // =========================================================
+    // ▼▼▼ 여기만 수정하세요! (기존 Apps Script 웹 앱 URL 그대로 호환) ▼▼▼
+    const NAV_BRAND = "KISEBOARD";
+    const BOARD_TITLE_HTML = '우리들의 생각과 <span class="inline-block px-2.5 py-0.5 rounded-lg bg-[#FF3B00] text-black -rotate-1">결과물</span>을<br class="hidden sm:inline" /> 공유해보자';
+    const BOARD_SUBTITLE = "사진, 영상, 음악, 문서, 링크를 QR 스캔 한 번으로 바로 올리고 서로의 카드에 댓글로 피드백을 남겨 보세요.";
+    const API_URL = "https://script.google.com/macros/s/AKfycbz6GXlK9rMnkQR5pRtQPIrHw2wzyQ5DdpKDuurLr0pvgsrqE3VGXiLFQPXgA07rla7R/exec"
+    const CATEGORIES = ["작품공유", "레퍼런스", "자료실", "한마디"];
+    const MAX_FILE_MB = 20;
+    const POLL_INTERVAL_SEC = 20;
+    // ▲▲▲ 여기까지만 수정하면 바로 작동합니다 ▲▲▲
+    // =========================================================
+
+    const IS_DEMO = !API_URL.trim();
+    const LIKED_KEY = "boardro_liked_v1";
+    const AUTHOR_KEY = "boardro_author_v1";
+    const LAYOUT_KEY = "boardro_layout_v1";
+
+    // 기존 구글 시트 color 키와 100% 호환되는 비비드 네온 컬러 블록 맵
+    const CARD_THEMES = {
+      lavender: { card: "bg-[#FF00E5] text-black border-[#FF00E5]", label: "MAGENTA" },
+      peach:    { card: "bg-[#FF3B00] text-black border-[#FF3B00]", label: "ORANGE" },
+      lemon:    { card: "bg-[#FFEE00] text-black border-[#FFEE00]", label: "YELLOW" },
+      white:    { card: "bg-[#FFFFFF] text-black border-[#FFFFFF]", label: "WHITE" },
+      mint:     { card: "bg-[#C6FF00] text-black border-[#C6FF00]", label: "LIME" },
+      sky:      { card: "bg-[#00E5FF] text-black border-[#00E5FF]", label: "CYAN" }
+    };
+
+    let allPosts = [];
+    let pendingPosts = null;
+    let activeCategory = "전체";
+    let activeMediaFilter = "all";
+    let selectedColor = "lavender"; // 기본 선택: 핫 마젠타
+    let currentLayout = localStorage.getItem(LAYOUT_KEY) || "masonry"; // masonry | grid
+    let likedIds = new Set(JSON.parse(localStorage.getItem(LIKED_KEY) || "[]"));
+    let openCommentPostIds = new Set();
+    let stagedFile = null;
+    let presentList = [];
+    let presentIdx = 0;
+    let pendingPinCallback = null;
+
+    // DOM 참조
+    const boardEl = document.getElementById("board");
+    const emptyEl = document.getElementById("emptyState");
+    const postCountEl = document.getElementById("postCount");
+    const statTotalPosts = document.getElementById("statTotalPosts");
+    const statMediaCount = document.getElementById("statMediaCount");
+    const statCommentCount = document.getElementById("statCommentCount");
+    const topNavCategories = document.getElementById("topNavCategories");
+    const chipsEl = document.getElementById("categoryChips");
+    const mediaFilterChipsEl = document.getElementById("mediaFilterChips");
+    const searchInput = document.getElementById("searchInput");
+    const layoutToggleBtn = document.getElementById("layoutToggleBtn");
+    const layoutToggleText = document.getElementById("layoutToggleText");
+    const writeModal = document.getElementById("writeModal");
+    const qrModal = document.getElementById("qrModal");
+    const pinModal = document.getElementById("pinModal");
+    const pinInput = document.getElementById("pinInput");
+    const presentOverlay = document.getElementById("presentOverlay");
+    const presentCardPanel = document.getElementById("presentCardPanel");
+    const presentCommentsList = document.getElementById("presentCommentsList");
+    const presentCommentsTitle = document.getElementById("presentCommentsTitle");
+    const presentLikeBtn = document.getElementById("presentLikeBtn");
+    const presentIndexBadge = document.getElementById("presentIndexBadge");
+    const presentFilterInfo = document.getElementById("presentFilterInfo");
+    const newPostsBar = document.getElementById("newPostsBar");
+    const applyNewPostsLabel = document.getElementById("applyNewPostsLabel");
+    const lightbox = document.getElementById("lightbox");
+    const lightboxImg = document.getElementById("lightboxImg");
+    const toastEl = document.getElementById("toast");
+
+    // 초기 브랜드/타이틀 반영
+    document.getElementById("navBrandText").textContent = NAV_BRAND;
+    document.getElementById("boardTitleText").innerHTML = BOARD_TITLE_HTML;
+    document.getElementById("boardSubtitleText").textContent = BOARD_SUBTITLE;
+    if (IS_DEMO) document.getElementById("demoBanner").classList.remove("hidden");
+
+    // 유틸리티 함수
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function sanitizeUrl(url) {
+      const u = String(url || "").trim();
+      return /^https?:\/\//i.test(u) ? u : "";
+    }
+
+    function formatBytes(bytes) {
+      if (!bytes) return "";
+      if (bytes < 1024) return bytes + " B";
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+      return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+    }
+
+    function getFileExt(name) {
+      const m = String(name || "").match(/\.([a-zA-Z0-9]{1,6})$/);
+      return m ? m[1].toUpperCase() : "FILE";
+    }
+
+    function formatTime(iso) {
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return "";
+      const diff = Math.floor((Date.now() - d.getTime()) / 1000);
+      if (diff < 60) return "방금 전";
+      if (diff < 3600) return Math.floor(diff / 60) + "분 전";
+      if (diff < 86400) return Math.floor(diff / 3600) + "시간 전";
+      return `${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}`;
+    }
+
+    function isRecentPost(iso) {
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return false;
+      return (Date.now() - d.getTime()) < 1000 * 60 * 30; // 30분 이내 작성 글은 '신규' 배지 표시
+    }
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.remove("opacity-0", "translate-y-4");
+      toastEl.classList.add("opacity-100", "translate-y-0");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => {
+        toastEl.classList.add("opacity-0", "translate-y-4");
+        toastEl.classList.remove("opacity-100", "translate-y-0");
+      }, 2800);
+    }
+
+    // iframe 제약에서도 안정적으로 작동하는 복사 함수
+    function copyTextSafe(text) {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.setAttribute("readonly", "");
+        ta.className = "fixed -left-[9999px] top-0 opacity-0";
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand("copy");
+        document.body.removeChild(ta);
+        return ok;
+      } catch {
+        return false;
+      }
+    }
+
+    // 커스텀 PIN 모달
+    function openPinDialog(title, desc, onConfirm) {
+      document.getElementById("pinModalTitle").textContent = title;
+      document.getElementById("pinModalDesc").textContent = desc;
+      pinInput.value = "";
+      pendingPinCallback = onConfirm;
+      pinModal.classList.remove("hidden");
+      pinModal.classList.add("flex");
+      setTimeout(() => pinInput.focus(), 50);
+    }
+    function closePinDialog() {
+      pinModal.classList.add("hidden");
+      pinModal.classList.remove("flex");
+      pendingPinCallback = null;
+    }
+    document.getElementById("closePinBtn").addEventListener("click", closePinDialog);
+    document.getElementById("cancelPinBtn").addEventListener("click", closePinDialog);
+    pinModal.addEventListener("click", (e) => { if (e.target === pinModal) closePinDialog(); });
+    document.getElementById("pinForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const pin = pinInput.value.trim();
+      const cb = pendingPinCallback;
+      closePinDialog();
+      if (cb) await cb(pin);
+    });
+
+    // 레이아웃(담벼락 vs 그리드) 전환
+    function applyLayout(layout) {
+      currentLayout = layout === "grid" ? "grid" : "masonry";
+      localStorage.setItem(LAYOUT_KEY, currentLayout);
+      layoutToggleText.textContent = currentLayout === "masonry" ? "담벼락" : "그리드";
+      boardEl.className = currentLayout === "masonry"
+        ? "columns-1 sm:columns-2 lg:columns-3 gap-5"
+        : "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 items-start";
+      renderBoard();
+    }
+
+    function updateFilterStyles() {
+      chipsEl.querySelectorAll(".cat-chip").forEach(btn => {
+        const active = btn.dataset.cat === activeCategory;
+        btn.className = active
+          ? "cat-chip px-4 py-1.5 rounded-lg text-xs sm:text-sm font-black bg-[#FFEE00] text-black transition-all cursor-pointer"
+          : "cat-chip px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-black text-white/75 border border-white/15 hover:border-white/50 hover:text-white transition-all cursor-pointer";
+      });
+
+      topNavCategories.querySelectorAll(".top-cat-link").forEach(btn => {
+        const active = btn.dataset.cat === activeCategory;
+        btn.className = active
+          ? "top-cat-link px-3 py-1.5 rounded-lg text-sm font-black text-black bg-[#FFEE00] transition-all cursor-pointer"
+          : "top-cat-link px-3 py-1.5 rounded-lg text-sm font-bold text-white/65 hover:text-white hover:bg-white/10 transition-all cursor-pointer";
+      });
+
+      mediaFilterChipsEl.querySelectorAll(".media-chip").forEach(btn => {
+        const active = btn.dataset.media === activeMediaFilter;
+        btn.className = active
+          ? "media-chip px-3 py-1.5 rounded-lg text-xs font-black bg-[#FF00E5] text-black transition-all cursor-pointer"
+          : "media-chip px-3 py-1.5 rounded-lg text-xs font-bold text-white/60 hover:bg-white/10 hover:text-white transition-all cursor-pointer";
+      });
+    }
+
+    function initCategories() {
+      const list = ["전체", ...CATEGORIES];
+      chipsEl.innerHTML = list
+        .map(cat => `<button type="button" class="cat-chip" data-cat="${escapeHtml(cat)}">${escapeHtml(cat)}</button>`)
+        .join("");
+
+      topNavCategories.innerHTML = list
+        .map(cat => `<button type="button" class="top-cat-link" data-cat="${escapeHtml(cat)}">${escapeHtml(cat)}</button>`)
+        .join("");
+
+      document.getElementById("categorySelect").innerHTML = CATEGORIES
+        .map(cat => `<option value="${escapeHtml(cat)}">${escapeHtml(cat)}</option>`)
+        .join("");
+
+      const handleCatSelect = (e) => {
+        const btn = e.target.closest("[data-cat]");
+        if (!btn) return;
+        activeCategory = btn.dataset.cat;
+        updateFilterStyles();
+        renderBoard();
+      };
+      chipsEl.addEventListener("click", handleCatSelect);
+      topNavCategories.addEventListener("click", handleCatSelect);
+
+      document.getElementById("logoResetBtn").addEventListener("click", (e) => {
+        e.preventDefault();
+        activeCategory = "전체";
+        activeMediaFilter = "all";
+        searchInput.value = "";
+        updateFilterStyles();
+        renderBoard();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+
+      mediaFilterChipsEl.addEventListener("click", (e) => {
+        const btn = e.target.closest(".media-chip");
+        if (!btn) return;
+        activeMediaFilter = btn.dataset.media;
+        updateFilterStyles();
+        renderBoard();
+      });
+
+      layoutToggleBtn.addEventListener("click", () => {
+        applyLayout(currentLayout === "masonry" ? "grid" : "masonry");
+        showToast(currentLayout === "masonry" ? "담벼락(메이슨리) 보기로 전환했습니다." : "정돈된 그리드 보기로 전환했습니다.");
+      });
+
+      updateFilterStyles();
+    }
+
+    // 히어로 통계 업데이트
+    function updateStats() {
+      const total = allPosts.length;
+      const mediaCnt = allPosts.filter(p => (p.media_type && p.media_type !== "none") || sanitizeUrl(p.link_url)).length;
+      const commentCnt = allPosts.reduce((acc, p) => acc + ((p.comments && p.comments.length) || 0), 0);
+      statTotalPosts.textContent = total;
+      statMediaCount.textContent = mediaCnt;
+      statCommentCount.textContent = commentCnt;
+    }
+
+    // 링크 파서 & 파일 감지
+    function parseYouTubeId(url) {
+      const m = url.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+      return m ? m[1] : "";
+    }
+    function parseDriveFileId(url) {
+      const m = url.match(/drive\.google\.com\/(?:file\/d\/|open\?id=)([a-zA-Z0-9_-]+)/);
+      return m ? m[1] : "";
+    }
+    function detectMediaType(file) {
+      const mime = (file.type || "").toLowerCase();
+      const name = (file.name || "").toLowerCase();
+      if (mime.startsWith("image/") || /\.(jpg|jpeg|png|gif|webp|bmp|svg)$/.test(name)) return "image";
+      if (mime.startsWith("video/") || /\.(mp4|webm|mov|m4v|ogv)$/.test(name)) return "video";
+      if (mime.startsWith("audio/") || /\.(mp3|wav|m4a|ogg|aac|flac)$/.test(name)) return "audio";
+      return "file";
+    }
+
+    function compressImageToBase64(file, maxSize = 1280, quality = 0.8) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("이미지를 읽을 수 없습니다."));
+        reader.onload = (ev) => {
+          const dataUrl = ev.target.result;
+          if (file.type === "image/gif") {
+            const raw = dataUrl.slice(dataUrl.indexOf(",") + 1);
+            resolve({ base64: raw, mime: "image/gif", localUrl: dataUrl, size: file.size });
+            return;
+          }
+          const img = new Image();
+          img.onerror = () => reject(new Error("이미지 형식이 올바르지 않습니다."));
+          img.onload = () => {
+            let { width, height } = img;
+            if (width > maxSize || height > maxSize) {
+              if (width > height) {
+                height = Math.round((height * maxSize) / width);
+                width = maxSize;
+              } else {
+                width = Math.round((width * maxSize) / height);
+                height = maxSize;
+              }
+            }
+            const canvas = document.createElement("canvas");
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext("2d");
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, width, height);
+            ctx.drawImage(img, 0, 0, width, height);
+            const outUrl = canvas.toDataURL("image/jpeg", quality);
+            const raw = outUrl.slice(outUrl.indexOf(",") + 1);
+            resolve({ base64: raw, mime: "image/jpeg", localUrl: outUrl, size: Math.round((raw.length * 3) / 4) });
+          };
+          img.src = dataUrl;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function readFileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("파일을 읽을 수 없습니다."));
+        reader.onload = (ev) => resolve(ev.target.result.slice(ev.target.result.indexOf(",") + 1));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function getFilteredPosts() {
+      const q = searchInput.value.trim().toLowerCase();
+      return allPosts.filter(item => {
+        const matchCat = activeCategory === "전체" || item.category === activeCategory;
+        let matchMedia = true;
+        if (activeMediaFilter === "link") {
+          matchMedia = Boolean(sanitizeUrl(item.link_url));
+        } else if (activeMediaFilter !== "all") {
+          const ytVideo = activeMediaFilter === "video" && Boolean(parseYouTubeId(item.link_url || ""));
+          matchMedia = item.media_type === activeMediaFilter || ytVideo;
+        }
+        const commentText = (item.comments || []).map(c => `${c.author} ${c.content}`).join(" ");
+        const text = `${item.author} ${item.title} ${item.content} ${item.category} ${item.file_name} ${commentText}`.toLowerCase();
+        return matchCat && matchMedia && (!q || text.includes(q));
+      });
+    }
+
+    // 미디어 블록 렌더링 (SITERO 레퍼런스 프레임 스타일)
+    // 미디어 블록 렌더링 (쨍한 카드 위에서도 콘텐츠가 선명하도록 순수 블랙 프레임 적용)
+    function renderMediaHtml(item, isPresent = false) {
+      const parts = [];
+      const type = item.media_type || "none";
+      const fid = item.file_id || "";
+      const fname = item.file_name || "첨부파일";
+      const fsize = formatBytes(item.file_size);
+
+      if (type === "image") {
+        const imgSrc = item.local_url || (fid ? `https://lh3.googleusercontent.com/d/${encodeURIComponent(fid)}=w1200` : "");
+        const fallback = fid ? `https://drive.google.com/thumbnail?id=${encodeURIComponent(fid)}&sz=w1200` : "https://placehold.co/800x500/000000/FFEE00?text=KISEBOARD+MEDIA";
+        if (imgSrc) {
+          parts.push(`
+            <div class="mt-4">
+              <div class="card-img-wrap group relative rounded-2xl overflow-hidden bg-black p-1.5 cursor-zoom-in shadow-md" data-img="${escapeHtml(imgSrc)}">
+                <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(fname)}" loading="lazy"
+                  class="w-full rounded-xl ${isPresent ? "max-h-[52vh] object-contain bg-black" : "max-h-72 object-cover group-hover:scale-[1.02]"} transition-transform duration-300"
+                  onerror="this.onerror=null;this.src='${escapeHtml(fallback)}';" />
+              </div>
+            </div>
+          `);
+        }
+      } else if (type === "video") {
+        if (item.local_url) {
+          parts.push(`
+            <div class="mt-4">
+              <div class="rounded-2xl overflow-hidden bg-black p-1.5 aspect-video shadow-md">
+                <video controls playsinline src="${escapeHtml(item.local_url)}" class="w-full h-full rounded-xl"></video>
+              </div>
+              <div class="flex items-center justify-between mt-1.5 text-[11px] font-mono font-bold text-black/70">
+                <span class="truncate">${escapeHtml(fname)}</span>
+                <span class="flex-shrink-0 ml-2">${fsize}</span>
+              </div>
+            </div>
+          `);
+        } else if (fid) {
+          const previewUrl = `https://drive.google.com/file/d/${encodeURIComponent(fid)}/preview`;
+          const dlUrl = `https://drive.google.com/uc?export=download&id=${encodeURIComponent(fid)}`;
+          parts.push(`
+            <div class="mt-4">
+              <div class="rounded-2xl overflow-hidden bg-black p-1.5 aspect-video shadow-md">
+                <iframe src="${previewUrl}" class="w-full h-full border-0 rounded-xl" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe>
+              </div>
+              <div class="flex items-center justify-between mt-1.5 text-[11px] font-bold text-black/75">
+                <span class="truncate font-mono">${escapeHtml(fname)} ${fsize ? "· " + fsize : ""}</span>
+                <a href="${dlUrl}" target="_blank" rel="noopener" class="underline hover:opacity-70 flex-shrink-0 ml-2">다운로드 ↗</a>
+              </div>
+            </div>
+          `);
+        }
+      } else if (type === "audio") {
+        if (item.local_url) {
+          parts.push(`
+            <div class="mt-4 rounded-2xl bg-black text-white p-3.5 shadow-md">
+              <div class="flex items-center justify-between gap-2 mb-2 text-xs font-bold">
+                <span class="truncate flex items-center gap-1.5"><span class="px-1.5 py-0.5 rounded bg-[#FFEE00] text-black font-mono text-[10px] font-black">AUDIO</span>${escapeHtml(fname)}</span>
+                <span class="font-mono text-[11px] text-white/60 flex-shrink-0">${fsize}</span>
+              </div>
+              <audio controls src="${escapeHtml(item.local_url)}" class="w-full h-9"></audio>
+            </div>
+          `);
+        } else if (fid) {
+          const previewUrl = `https://drive.google.com/file/d/${encodeURIComponent(fid)}/preview`;
+          const dlUrl = `https://drive.google.com/uc?export=download&id=${encodeURIComponent(fid)}`;
+          parts.push(`
+            <div class="mt-4 rounded-2xl bg-black text-white p-3.5 shadow-md">
+              <div class="flex items-center justify-between gap-2 mb-2 text-xs font-bold">
+                <span class="truncate flex items-center gap-1.5"><span class="px-1.5 py-0.5 rounded bg-[#FFEE00] text-black font-mono text-[10px] font-black">AUDIO</span>${escapeHtml(fname)}</span>
+                <a href="${dlUrl}" target="_blank" rel="noopener" class="text-[#FFEE00] hover:underline flex-shrink-0">다운로드 ↗</a>
+              </div>
+              <iframe src="${previewUrl}" class="w-full h-16 border-0 rounded-xl bg-white" allow="autoplay" loading="lazy"></iframe>
+            </div>
+          `);
+        }
+      } else if (type === "file") {
+        const ext = getFileExt(fname);
+        const viewUrl = item.local_url || (fid ? `https://drive.google.com/file/d/${encodeURIComponent(fid)}/view` : "#");
+        const dlUrl = item.local_url || (fid ? `https://drive.google.com/uc?export=download&id=${encodeURIComponent(fid)}` : "#");
+        parts.push(`
+          <div class="mt-4 rounded-2xl bg-black text-white p-4 space-y-3 shadow-md">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-11 h-11 rounded-xl bg-[#FFEE00] text-black font-mono font-black text-xs flex items-center justify-center flex-shrink-0">${escapeHtml(ext)}</div>
+              <div class="min-w-0 flex-1">
+                <div class="text-xs sm:text-sm font-extrabold text-white truncate" title="${escapeHtml(fname)}">${escapeHtml(fname)}</div>
+                <div class="font-mono text-[11px] text-white/55 mt-0.5">${fsize || "FILE ATTACHMENT"}</div>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <a href="${escapeHtml(viewUrl)}" target="_blank" rel="noopener" class="text-center py-2 rounded-lg border border-white/25 hover:bg-white/15 text-xs font-bold text-white transition-colors">미리보기</a>
+              <a href="${escapeHtml(dlUrl)}" ${item.local_url ? `download="${escapeHtml(fname)}"` : `target="_blank" rel="noopener"`} class="text-center py-2 rounded-lg bg-white hover:bg-[#FFEE00] text-black text-xs font-black transition-colors">다운로드 ↗</a>
+            </div>
+          </div>
+        `);
+      }
+
+      const safeLink = sanitizeUrl(item.link_url);
+      if (safeLink) {
+        const ytId = parseYouTubeId(safeLink);
+        const driveId = parseDriveFileId(safeLink);
+        if (ytId) {
+          parts.push(`
+            <div class="mt-4 rounded-2xl overflow-hidden bg-black p-1.5 aspect-video shadow-md">
+              <iframe src="https://www.youtube.com/embed/${encodeURIComponent(ytId)}" class="w-full h-full border-0 rounded-xl"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe>
+            </div>
+          `);
+        } else if (driveId && driveId !== fid) {
+          parts.push(`
+            <div class="mt-4 rounded-2xl overflow-hidden bg-black p-1.5 aspect-video shadow-md">
+              <iframe src="https://drive.google.com/file/d/${encodeURIComponent(driveId)}/preview" class="w-full h-full border-0 rounded-xl"
+                allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe>
+            </div>
+          `);
+        } else {
+          parts.push(`
+            <a href="${escapeHtml(safeLink)}" target="_blank" rel="noopener" class="mt-4 flex items-center justify-between gap-2 px-4 py-2.5 rounded-xl bg-black hover:bg-neutral-800 text-white transition-all group">
+              <span class="truncate font-mono text-xs font-bold text-[#FFEE00]">${escapeHtml(safeLink)}</span>
+              <span class="text-xs font-black text-white flex-shrink-0">↗</span>
+            </a>
+          `);
+        }
+      }
+
+      return parts.join("");
+    }
+
+    // 인라인 댓글 영역 렌더링 (비비드 카드 위 고대비 블랙 UI)
+    function renderCommentsDrawerHtml(item) {
+      const comments = item.comments || [];
+      const savedAuthor = localStorage.getItem(AUTHOR_KEY) || "";
+      const listHtml = comments.length
+        ? `<div class="space-y-2 mb-3 max-h-56 overflow-y-auto pr-0.5">${comments.map(c => `
+            <div class="rounded-xl bg-black/10 border border-black/15 px-3.5 py-2.5 text-xs text-black">
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <span class="text-black/65"><strong class="font-black text-black">${escapeHtml(c.author)}</strong> · <span class="font-mono text-[11px]">${formatTime(c.created_at)}</span></span>
+                <button type="button" class="text-[11px] text-black/60 hover:text-black font-bold underline" data-action="delete-comment" data-post-id="${escapeHtml(item.id)}" data-comment-id="${escapeHtml(c.comment_id)}">삭제</button>
+              </div>
+              <p class="leading-relaxed whitespace-pre-wrap break-words font-medium text-black/90">${escapeHtml(c.content)}</p>
+            </div>
+          `).join("")}</div>`
+        : `<p class="text-xs font-bold text-black/60 text-center py-2.5 mb-2">첫 번째 한마디 댓글을 남겨 보세요!</p>`;
+
+      return `
+        <div class="mt-4 pt-3.5 border-t border-black/15">
+          ${listHtml}
+          <form class="comment-form flex gap-1.5" data-post-id="${escapeHtml(item.id)}">
+            <input type="text" name="author" value="${escapeHtml(savedAuthor)}" placeholder="이름" maxlength="30" required class="w-20 px-3 py-2 rounded-lg border border-black/25 bg-white/85 focus:bg-white text-black placeholder-black/45 text-xs font-bold outline-none flex-shrink-0" />
+            <input type="text" name="content" placeholder="댓글 남기기..." maxlength="500" required class="flex-1 min-w-0 px-3 py-2 rounded-lg border border-black/25 bg-white/85 focus:bg-white text-black placeholder-black/45 text-xs font-medium outline-none" />
+            <button type="submit" class="px-3.5 py-2 rounded-lg bg-black hover:bg-neutral-800 text-white text-xs font-black flex-shrink-0 transition-colors">등록</button>
+          </form>
+        </div>
+      `;
+    }
+
+    // 메인 보드 렌더링 (01/02/03 번호 + 비비드 컬러 블록 + 솔리드 블랙 버튼)
+    function renderBoard() {
+      updateStats();
+      const filtered = getFilteredPosts();
+      postCountEl.textContent = filtered.length;
+
+      if (filtered.length === 0) {
+        boardEl.innerHTML = "";
+        emptyEl.classList.remove("hidden");
+        return;
+      }
+
+      emptyEl.classList.add("hidden");
+      const spacingCls = currentLayout === "masonry" ? "break-inside-avoid mb-5" : "";
+
+      boardEl.innerHTML = filtered.map((item, idx) => {
+        const isLiked = likedIds.has(item.id);
+        const comments = item.comments || [];
+        const isCommentOpen = openCommentPostIds.has(item.id);
+        const theme = CARD_THEMES[item.color] || CARD_THEMES.white;
+        const isHot = Number(item.likes || 0) >= 5;
+        const isNew = isRecentPost(item.created_at);
+        const orderNum = String(idx + 1).padStart(2, "0");
+
+        return `
+          <article class="${spacingCls} rounded-[20px] border-2 p-5 sm:p-6 transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_18px_40px_rgba(255,255,255,0.12)] ${theme.card}" data-id="${escapeHtml(item.id)}">
+            <!-- 상단 넘버링 & 카테고리 헤더 (01 STRATEGY 스타일) -->
+            <div class="flex items-start justify-between gap-2 mb-3.5 pb-3 border-b border-black/15">
+              <div class="flex items-baseline gap-2 min-w-0">
+                <span class="font-mono text-lg sm:text-xl font-black tracking-tight text-black">${orderNum}</span>
+                <span class="text-sm sm:text-base font-black tracking-tight text-black uppercase truncate">${escapeHtml(item.category)}</span>
+                ${isHot ? `<span class="px-2 py-0.5 rounded bg-black text-[#FFEE00] font-mono text-[10px] font-black">HOT</span>` : ""}
+                ${!isHot && isNew ? `<span class="px-2 py-0.5 rounded bg-black text-white font-mono text-[10px] font-black">NEW</span>` : ""}
+              </div>
+              <span class="font-mono text-[11px] font-bold text-black/65 flex-shrink-0 pt-1">${formatTime(item.created_at)}</span>
+            </div>
+
+            <!-- 카드 제목 & 본문 (순수 블랙 고대비) -->
+            ${item.title ? `<h3 class="text-[19px] font-black leading-snug tracking-[-0.025em] text-black mb-2 break-words">${escapeHtml(item.title)}</h3>` : ""}
+            ${item.content ? `<p class="text-sm leading-[1.65] font-medium text-black/85 whitespace-pre-wrap break-words">${escapeHtml(item.content)}</p>` : ""}
+
+            <!-- 블랙 프레임 미디어 콘텐츠 -->
+            ${renderMediaHtml(item, false)}
+
+            <!-- 카드 하단 작성자 & 솔리드 블랙 액션 바 -->
+            <div class="flex items-center justify-between gap-2 mt-5 pt-3.5 border-t border-black/15">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-6 h-6 rounded-md bg-black text-white text-[11px] font-black flex items-center justify-center flex-shrink-0">
+                  ${escapeHtml(String(item.author || "익").slice(0, 1))}
+                </span>
+                <span class="text-xs font-extrabold text-black truncate">${escapeHtml(item.author)}</span>
+              </div>
+
+              <div class="flex items-center gap-1.5 flex-shrink-0">
+                <button type="button" data-action="like" data-id="${escapeHtml(item.id)}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md font-mono text-xs font-black transition-all active:scale-90 ${isLiked ? "bg-black text-[#FF00E5]" : "bg-black/10 text-black hover:bg-black hover:text-white"}">
+                  <span>${isLiked ? "♥" : "♡"}</span>
+                  <span>${Number(item.likes || 0)}</span>
+                </button>
+                <button type="button" data-action="toggle-comments" data-id="${escapeHtml(item.id)}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md font-mono text-xs font-black transition-all active:scale-95 ${isCommentOpen ? "bg-black text-[#FFEE00]" : "bg-black/10 text-black hover:bg-black hover:text-white"}">
+                  <span>💬</span>
+                  <span>${comments.length}</span>
+                </button>
+                <button type="button" data-action="present" data-id="${escapeHtml(item.id)}" class="px-2.5 py-1.5 rounded-md bg-black text-white hover:bg-neutral-800 text-[11px] font-black transition-all" title="발표 모드로 크게 보기">확대 ↗</button>
+                <button type="button" data-action="delete" data-id="${escapeHtml(item.id)}" class="px-1.5 py-1 rounded text-[11px] font-bold text-black/55 hover:text-black transition-all">삭제</button>
+              </div>
+            </div>
+
+            ${isCommentOpen ? renderCommentsDrawerHtml(item) : ""}
+          </article>
+        `;
+      }).join("");
+    }
+
+    // 발표 모드 제어
+    function openPresentation(startPostId = null) {
+      presentList = getFilteredPosts();
+      if (presentList.length === 0) { showToast("발표할 카드가 없습니다."); return; }
+      if (startPostId) {
+        const idx = presentList.findIndex(p => p.id === startPostId);
+        presentIdx = idx >= 0 ? idx : 0;
+      } else {
+        presentIdx = 0;
+      }
+      document.getElementById("presentCommentAuthor").value = localStorage.getItem(AUTHOR_KEY) || "";
+      presentOverlay.classList.remove("hidden");
+      presentOverlay.classList.add("flex");
+      document.body.style.overflow = "hidden";
+      renderPresentationSlide();
+    }
+
+    function closePresentation() {
+      presentOverlay.classList.add("hidden");
+      presentOverlay.classList.remove("flex");
+      presentCardPanel.innerHTML = "";
+      document.body.style.overflow = "";
+    }
+
+    function renderPresentationSlide() {
+      if (!presentList.length) { closePresentation(); return; }
+      if (presentIdx < 0) presentIdx = presentList.length - 1;
+      if (presentIdx >= presentList.length) presentIdx = 0;
+
+      const latest = allPosts.find(p => p.id === presentList[presentIdx].id);
+      if (latest) presentList[presentIdx] = latest;
+      const item = presentList[presentIdx];
+      const theme = CARD_THEMES[item.color] || CARD_THEMES.white;
+
+      presentIndexBadge.textContent = `${String(presentIdx + 1).padStart(2, "0")} / ${String(presentList.length).padStart(2, "0")}`;
+      presentFilterInfo.textContent = `[ ${activeCategory} · ${activeMediaFilter === "all" ? "ALL" : activeMediaFilter.toUpperCase()} ]`;
+
+      presentCardPanel.className = `rounded-[22px] p-6 sm:p-9 overflow-y-auto flex flex-col border-2 ${theme.card}`;
+      presentCardPanel.innerHTML = `
+        <div class="flex items-center justify-between gap-3 mb-5 pb-4 border-b border-black/15">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-xl bg-black text-white text-sm font-black flex items-center justify-center">
+              ${escapeHtml(String(item.author || "익").slice(0, 1))}
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-base font-black text-black">${escapeHtml(item.author)}</span>
+                <span class="px-2.5 py-0.5 rounded bg-black text-[#FFEE00] text-xs font-black">${escapeHtml(item.category)}</span>
+              </div>
+              <div class="font-mono text-xs font-bold text-black/60 mt-0.5">${formatTime(item.created_at)}</div>
+            </div>
+          </div>
+          <span class="font-mono text-2xl font-black text-black/30">${String(presentIdx + 1).padStart(2, "0")}</span>
+        </div>
+        ${item.title ? `<h2 class="text-2xl sm:text-4xl font-black tracking-[-0.03em] leading-tight text-black mb-4 break-words">${escapeHtml(item.title)}</h2>` : ""}
+        ${item.content ? `<p class="text-base sm:text-lg font-medium leading-relaxed text-black/85 whitespace-pre-wrap break-words">${escapeHtml(item.content)}</p>` : ""}
+        ${renderMediaHtml(item, true)}
+      `;
+      renderPresentationSide(item);
+    }
+
+    function renderPresentationSide(item) {
+      const comments = item.comments || [];
+      presentCommentsTitle.textContent = `💬 댓글 ${comments.length}개`;
+      presentLikeBtn.textContent = `${likedIds.has(item.id) ? "♥" : "♡"} ${Number(item.likes || 0)}`;
+      presentLikeBtn.className = `font-mono px-3.5 py-1.5 rounded-lg text-xs font-black transition-all ${likedIds.has(item.id) ? "bg-[#FF00E5] text-black" : "bg-white/10 hover:bg-white/20 text-white"}`;
+
+      if (comments.length === 0) {
+        presentCommentsList.innerHTML = `<div class="text-center text-white/45 text-xs sm:text-sm py-10 leading-relaxed">아직 댓글이 없습니다.<br />발표를 들으며 응원 한마디를 남겨 보세요!</div>`;
+      } else {
+        presentCommentsList.innerHTML = comments.map(c => `
+          <div class="rounded-xl bg-black border border-white/15 p-3.5">
+            <div class="flex items-center justify-between gap-2 text-xs text-white/60 mb-1">
+              <span><strong class="text-[#FFEE00] font-bold">${escapeHtml(c.author)}</strong> · <span class="font-mono text-[11px]">${formatTime(c.created_at)}</span></span>
+              <button type="button" data-action="delete-comment" data-post-id="${escapeHtml(item.id)}" data-comment-id="${escapeHtml(c.comment_id)}" class="text-white/50 hover:text-[#FF3B00] font-semibold">삭제</button>
+            </div>
+            <p class="text-sm text-white/90 leading-relaxed whitespace-pre-wrap break-words">${escapeHtml(c.content)}</p>
+          </div>
+        `).join("");
+      }
+    }
+
+    // Apps Script POST 헬퍼 (CORS 회피용 text/plain)
+    async function postToAppsScript(payload) {
+      const res = await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload),
+        redirect: "follow"
+      });
+      return await res.json();
+    }
+
+    // 좋아요 / 댓글 등록 / 삭제 로직
+    async function handleLike(postId) {
+      if (likedIds.has(postId)) { showToast("이미 좋아요를 누른 카드입니다."); return; }
+      likedIds.add(postId);
+      localStorage.setItem(LIKED_KEY, JSON.stringify([...likedIds]));
+      const target = allPosts.find(p => p.id === postId);
+      if (target) target.likes = Number(target.likes || 0) + 1;
+
+      renderBoard();
+      if (!presentOverlay.classList.contains("hidden") && presentList[presentIdx] && presentList[presentIdx].id === postId) {
+        renderPresentationSide(target);
+      }
+      if (!IS_DEMO) {
+        try { await postToAppsScript({ action: "like", id: postId }); } catch (err) { console.error(err); }
+      }
+    }
+
+    async function handleAddComment(postId, author, content) {
+      const target = allPosts.find(p => p.id === postId);
+      if (!target) return false;
+      if (!target.comments) target.comments = [];
+      localStorage.setItem(AUTHOR_KEY, author);
+
+      if (IS_DEMO) {
+        target.comments.push({
+          comment_id: "c_demo_" + Date.now(),
+          post_id: postId,
+          created_at: new Date().toISOString(),
+          author,
+          content
+        });
+      } else {
+        const res = await postToAppsScript({ action: "comment", postId, author, content });
+        if (!res.ok) { showToast(res.error || "댓글 등록 실패"); return false; }
+        target.comments.push(res.comment);
+      }
+
+      openCommentPostIds.add(postId);
+      renderBoard();
+      if (!presentOverlay.classList.contains("hidden") && presentList[presentIdx] && presentList[presentIdx].id === postId) {
+        renderPresentationSide(target);
+      }
+      showToast("댓글이 등록되었습니다.");
+      return true;
+    }
+
+    function handleDeleteComment(postId, commentId) {
+      openPinDialog("댓글 삭제", "이 댓글을 삭제하려면 관리자 비밀번호를 입력하세요.", async (pin) => {
+        const target = allPosts.find(p => p.id === postId);
+        if (!target || !target.comments) return;
+
+        if (IS_DEMO) {
+          if (pin !== "1234") { showToast("미리보기 기본 비밀번호는 1234입니다."); return; }
+          target.comments = target.comments.filter(c => c.comment_id !== commentId);
+        } else {
+          try {
+            const res = await postToAppsScript({ action: "delete_comment", commentId, pin });
+            if (!res.ok) { showToast(res.error || "댓글 삭제 실패"); return; }
+            target.comments = target.comments.filter(c => c.comment_id !== commentId);
+          } catch {
+            showToast("댓글 삭제 중 오류가 발생했습니다.");
+            return;
+          }
+        }
+        renderBoard();
+        if (!presentOverlay.classList.contains("hidden") && presentList[presentIdx] && presentList[presentIdx].id === postId) {
+          renderPresentationSide(target);
+        }
+        showToast("댓글이 삭제되었습니다.");
+      });
+    }
+
+    function handleDeletePost(postId) {
+      openPinDialog("카드 삭제", "이 카드와 연결된 댓글을 삭제하려면 관리자 비밀번호를 입력하세요.", async (pin) => {
+        if (IS_DEMO) {
+          if (pin !== "1234") { showToast("미리보기 기본 비밀번호는 1234입니다."); return; }
+          allPosts = allPosts.filter(p => p.id !== postId);
+          openCommentPostIds.delete(postId);
+          renderBoard();
+          showToast("카드가 삭제되었습니다.");
+          return;
+        }
+        try {
+          const res = await postToAppsScript({ action: "delete", id: postId, pin });
+          if (!res.ok) { showToast(res.error || "삭제 실패"); return; }
+          allPosts = allPosts.filter(p => p.id !== postId);
+          openCommentPostIds.delete(postId);
+          renderBoard();
+          showToast("카드가 삭제되었습니다.");
+        } catch {
+          showToast("삭제 중 오류가 발생했습니다.");
+        }
+      });
+    }
+
+    // 데이터 불러오기 (비비드 4색 리듬: 마젠타 → 오렌지 → 옐로우 → 화이트 샘플)
+    async function loadPosts({ background = false, silent = false } = {}) {
+      if (IS_DEMO) {
+        if (allPosts.length === 0) {
+          allPosts = [
+            {
+              id: "demo_1",
+              created_at: new Date().toISOString(),
+              author: "진행자",
+              category: CATEGORIES[0],
+              title: "블랙 캔버스 + 비비드 네온 컬러 블록 보드",
+              content: "완전한 블랙 바탕 위에 핫 마젠타·네온 오렌지·일렉트릭 옐로우·화이트 카드를 배치했습니다. 사진과 영상은 블랙 프레임으로 감싸져 대형 스크린에서도 선명하게 보입니다.",
+              media_type: "image",
+              file_id: "",
+              file_name: "kiseboard_vivid_preview.png",
+              file_size: 184000,
+              local_url: "https://placehold.co/800x480/000000/FF00E5?text=01+KISEBOARD+VIVID",
+              link_url: "",
+              color: "lavender",
+              likes: 8,
+              comments: [
+                {
+                  comment_id: "c_demo_1",
+                  post_id: "demo_1",
+                  created_at: new Date(Date.now() - 90000).toISOString(),
+                  author: "서연",
+                  content: "빔프로젝터에 띄웠을 때 집중도가 엄청 높을 것 같아요! 컬러가 진짜 시원하네요."
+                }
+              ]
+            },
+            {
+              id: "demo_2",
+              created_at: new Date(Date.now() - 420000).toISOString(),
+              author: "김민수",
+              category: CATEGORIES[2],
+              title: "워크숍 발표 자료 & 음원 첨부 예시",
+              content: "PDF, HWP, PPT 문서나 MP3 음악, 20MB 이하 MP4 영상을 끌어다 놓으면 구글 드라이브에 자동 저장되고 블랙 카드 안에서 깔끔하게 재생·다운로드됩니다.",
+              media_type: "file",
+              file_id: "",
+              file_name: "KISE_브랜드_가이드_v2.pdf",
+              file_size: 3120000,
+              local_url: "#",
+              link_url: "",
+              color: "peach",
+              likes: 5,
+              comments: []
+            },
+            {
+              id: "demo_3",
+              created_at: new Date(Date.now() - 1200000).toISOString(),
+              author: "지훈",
+              category: CATEGORIES[1],
+              title: "유튜브 · 드라이브 링크 자동 임베드",
+              content: "용량이 큰 영상은 유튜브나 구글 드라이브 링크만 붙여넣으세요. 카드 안에서 바로 재생되고 일반 링크도 선명한 블랙 버튼으로 정리됩니다.",
+              media_type: "none",
+              file_id: "",
+              file_name: "",
+              file_size: 0,
+              link_url: "https://sitero.co.kr",
+              color: "lemon",
+              likes: 4,
+              comments: []
+            },
+            {
+              id: "demo_4",
+              created_at: new Date(Date.now() - 2500000).toISOString(),
+              author: "하은",
+              category: CATEGORIES[3],
+              title: "로그인 없이 QR로 남기는 오늘의 한마디",
+              content: "화이트 카드와 네온 컬러 카드가 어우러져서 전체 보드가 하나의 전시회 포스터처럼 보여요. 발표 모드에서도 카드 컬러가 그대로 살아납니다!",
+              media_type: "none",
+              file_id: "",
+              file_name: "",
+              file_size: 0,
+              link_url: "",
+              color: "white",
+              likes: 3,
+              comments: []
+            }
+          ];
+        }
+        renderBoard();
+        return;
+      }
+
+      try {
+        const res = await fetch(API_URL, { method: "GET", redirect: "follow" });
+        const json = await res.json();
+        if (!json.ok) throw new Error(json.error || "불러오기 실패");
+        const nextItems = json.items || [];
+
+        if (background) {
+          const prevSig = allPosts.map(p => `${p.id}:${p.likes}:${(p.comments || []).length}`).join("|");
+          const nextSig = nextItems.map(p => `${p.id}:${p.likes}:${(p.comments || []).length}`).join("|");
+          if (prevSig !== nextSig) {
+            const prevIds = new Set(allPosts.map(p => p.id));
+            const newPostCount = nextItems.filter(p => !prevIds.has(p.id)).length;
+            pendingPosts = nextItems;
+            applyNewPostsLabel.textContent = newPostCount > 0
+              ? `새 카드 ${newPostCount}개가 올라왔습니다 · 눌러서 보기`
+              : `새 댓글·좋아요가 업데이트되었습니다 · 눌러서 반영`;
+            newPostsBar.classList.remove("hidden");
+          }
+          return;
+        }
+
+        allPosts = nextItems;
+        pendingPosts = null;
+        newPostsBar.classList.add("hidden");
+        renderBoard();
+        if (!presentOverlay.classList.contains("hidden") && presentList[presentIdx]) {
+          renderPresentationSlide();
+        }
+        if (!silent) showToast("최신 보드를 불러왔습니다.");
+      } catch (err) {
+        console.error(err);
+        if (!silent && !background) showToast("불러오기에 실패했습니다. API URL과 배포 권한을 확인해 주세요.");
+      }
+    }
+
+    document.getElementById("applyNewPostsBtn").addEventListener("click", () => {
+      if (pendingPosts) {
+        allPosts = pendingPosts;
+        pendingPosts = null;
+        newPostsBar.classList.add("hidden");
+        renderBoard();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    });
+
+    // 보드 클릭/제출 이벤트 위임
+    boardEl.addEventListener("click", async (e) => {
+      const imgWrap = e.target.closest(".card-img-wrap");
+      if (imgWrap) {
+        lightboxImg.src = imgWrap.dataset.img;
+        lightbox.classList.remove("hidden");
+        lightbox.classList.add("flex");
+        return;
+      }
+      const btn = e.target.closest("button[data-action]");
+      if (!btn) return;
+      const action = btn.dataset.action;
+
+      if (action === "like") await handleLike(btn.dataset.id);
+      else if (action === "toggle-comments") {
+        const id = btn.dataset.id;
+        if (openCommentPostIds.has(id)) openCommentPostIds.delete(id);
+        else openCommentPostIds.add(id);
+        renderBoard();
+      } else if (action === "present") openPresentation(btn.dataset.id);
+      else if (action === "delete-comment") handleDeleteComment(btn.dataset.postId, btn.dataset.commentId);
+      else if (action === "delete") handleDeletePost(btn.dataset.id);
+    });
+
+    boardEl.addEventListener("submit", async (e) => {
+      const form = e.target.closest(".comment-form");
+      if (!form) return;
+      e.preventDefault();
+      const postId = form.dataset.postId;
+      const author = form.elements.author.value.trim();
+      const content = form.elements.content.value.trim();
+      if (!author || !content) return;
+
+      const submitBtn = form.querySelector("button[type='submit']");
+      submitBtn.disabled = true;
+      submitBtn.textContent = "...";
+      try { await handleAddComment(postId, author, content); }
+      catch { showToast("댓글 등록 중 오류가 발생했습니다."); }
+      finally { submitBtn.disabled = false; submitBtn.textContent = "등록"; }
+    });
+
+    // 발표 모드 이벤트
+    document.getElementById("openPresentBtn").addEventListener("click", () => openPresentation(null));
+    document.getElementById("pCloseBtn").addEventListener("click", closePresentation);
+    document.getElementById("pPrevBtn").addEventListener("click", () => { presentIdx--; renderPresentationSlide(); });
+    document.getElementById("pNextBtn").addEventListener("click", () => { presentIdx++; renderPresentationSlide(); });
+    document.getElementById("pRandomBtn").addEventListener("click", () => {
+      if (presentList.length <= 1) { showToast("카드가 1개뿐입니다."); return; }
+      let next = presentIdx;
+      while (next === presentIdx) next = Math.floor(Math.random() * presentList.length);
+      presentIdx = next;
+      renderPresentationSlide();
+      showToast(`🎲 ${presentList[presentIdx].author}님의 카드가 뽑혔습니다!`);
+    });
+    presentLikeBtn.addEventListener("click", () => { if (presentList[presentIdx]) handleLike(presentList[presentIdx].id); });
+    presentCardPanel.addEventListener("click", (e) => {
+      const imgWrap = e.target.closest(".card-img-wrap");
+      if (imgWrap) {
+        lightboxImg.src = imgWrap.dataset.img;
+        lightbox.classList.remove("hidden");
+        lightbox.classList.add("flex");
+      }
+    });
+    presentCommentsList.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-action='delete-comment']");
+      if (btn) handleDeleteComment(btn.dataset.postId, btn.dataset.commentId);
+    });
+    document.getElementById("presentCommentForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const item = presentList[presentIdx];
+      if (!item) return;
+      const authorEl = document.getElementById("presentCommentAuthor");
+      const textEl = document.getElementById("presentCommentText");
+      const submitBtn = document.getElementById("presentCommentSubmit");
+      const author = authorEl.value.trim();
+      const content = textEl.value.trim();
+      if (!author || !content) return;
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = "등록 중...";
+      try {
+        const ok = await handleAddComment(item.id, author, content);
+        if (ok) textEl.value = "";
+      } catch { showToast("댓글 등록에 실패했습니다."); }
+      finally { submitBtn.disabled = false; submitBtn.textContent = "댓글 등록"; }
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        if (!lightbox.classList.contains("hidden")) { lightbox.classList.add("hidden"); lightbox.classList.remove("flex"); }
+        else if (!pinModal.classList.contains("hidden")) closePinDialog();
+        else if (!writeModal.classList.contains("hidden")) closeWriteModal();
+        else if (!qrModal.classList.contains("hidden")) closeQrModal();
+        else if (!presentOverlay.classList.contains("hidden")) closePresentation();
+        return;
+      }
+      if (presentOverlay.classList.contains("hidden")) return;
+      const tag = (document.activeElement && document.activeElement.tagName || "").toLowerCase();
+      if (tag === "input" || tag === "textarea") return;
+      if (e.key === "ArrowRight") { presentIdx++; renderPresentationSlide(); }
+      else if (e.key === "ArrowLeft") { presentIdx--; renderPresentationSlide(); }
+    });
+
+    // 파일 첨부 핸들러 (클릭 / 드래그 앤 드롭 / Ctrl+V)
+    const uploadTrigger = document.getElementById("uploadTrigger");
+    const fileInput = document.getElementById("fileInput");
+    const fileStatus = document.getElementById("fileStatus");
+    const previewBox = document.getElementById("previewBox");
+    const previewContent = document.getElementById("previewContent");
+    const previewMetaText = document.getElementById("previewMetaText");
+
+    async function handleSelectedFile(file) {
+      if (!file) return;
+      const mediaType = detectMediaType(file);
+      const maxBytes = MAX_FILE_MB * 1024 * 1024;
+      if (mediaType !== "image" && file.size > maxBytes) {
+        showToast(`파일 크기가 ${MAX_FILE_MB}MB를 넘습니다. 드라이브나 유튜브 링크를 아래 칸에 붙여넣어 주세요.`);
+        fileInput.value = "";
+        return;
+      }
+
+      fileStatus.textContent = "파일을 준비하는 중...";
+      try {
+        if (mediaType === "image") {
+          const imgRes = await compressImageToBase64(file);
+          if (imgRes.size > maxBytes) { showToast(`압축 후에도 ${MAX_FILE_MB}MB를 초과합니다.`); return; }
+          stagedFile = {
+            mediaType: "image",
+            fileName: file.name || "pasted_image.jpg",
+            fileMime: imgRes.mime,
+            fileSize: imgRes.size,
+            fileBase64: imgRes.base64,
+            localUrl: imgRes.localUrl
+          };
+          previewContent.innerHTML = `<img src="${imgRes.localUrl}" alt="미리보기" class="w-full max-h-52 object-contain rounded-xl bg-white" />`;
+        } else {
+          const base64 = await readFileToBase64(file);
+          const objUrl = URL.createObjectURL(file);
+          stagedFile = {
+            mediaType,
+            fileName: file.name,
+            fileMime: file.type || "application/octet-stream",
+            fileSize: file.size,
+            fileBase64: base64,
+            localUrl: objUrl
+          };
+          if (mediaType === "video") {
+            previewContent.innerHTML = `<video controls playsinline src="${objUrl}" class="w-full max-h-52 rounded-xl bg-[#161519]"></video>`;
+          } else if (mediaType === "audio") {
+            previewContent.innerHTML = `<audio controls src="${objUrl}" class="w-full"></audio>`;
+          } else {
+            previewContent.innerHTML = `
+              <div class="flex items-center gap-3 p-1">
+                <div class="w-10 h-10 rounded-lg bg-[#FFEE00] text-black font-mono font-black text-xs flex items-center justify-center">${escapeHtml(getFileExt(file.name))}</div>
+                <div class="min-w-0">
+                  <div class="text-sm font-bold text-white truncate">${escapeHtml(file.name)}</div>
+                  <div class="font-mono text-xs text-white/55">${formatBytes(file.size)}</div>
+                </div>
+              </div>
+            `;
+          }
+        }
+        const typeLabel = { image: "IMG", video: "VID", audio: "AUD", file: "FILE" }[stagedFile.mediaType];
+        previewMetaText.textContent = `[${typeLabel}] ${stagedFile.fileName} (${formatBytes(stagedFile.fileSize)})`;
+        previewBox.classList.remove("hidden");
+        fileStatus.textContent = "파일이 준비되었습니다. 다른 파일을 선택하면 교체됩니다.";
+      } catch (err) {
+        console.error(err);
+        stagedFile = null;
+        fileStatus.textContent = "파일을 처리하지 못했습니다. 다시 선택해 주세요.";
+      }
+    }
+
+    function clearStagedFile() {
+      stagedFile = null;
+      fileInput.value = "";
+      previewBox.classList.add("hidden");
+      previewContent.innerHTML = "";
+      fileStatus.innerHTML = 'JPG/PNG/GIF · MP4/MOV · MP3/WAV/M4A · PDF/HWP/PPT/ZIP<br />PC에서는 화면 캡처 후 <strong class="text-[#FFEE00]">Ctrl+V</strong> 바로 붙여넣기 가능';
+    }
+
+    uploadTrigger.addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", (e) => handleSelectedFile(e.target.files[0]));
+    document.getElementById("removeFileBtn").addEventListener("click", clearStagedFile);
+    uploadTrigger.addEventListener("dragover", (e) => { e.preventDefault(); uploadTrigger.classList.add("border-[#FF00E5]", "bg-[#FF00E5]/15"); });
+    uploadTrigger.addEventListener("dragleave", () => uploadTrigger.classList.remove("border-[#FF00E5]", "bg-[#FF00E5]/15"));
+    uploadTrigger.addEventListener("drop", (e) => {
+      e.preventDefault();
+      uploadTrigger.classList.remove("border-[#FF00E5]", "bg-[#FF00E5]/15");
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) handleSelectedFile(e.dataTransfer.files[0]);
+    });
+    window.addEventListener("paste", (e) => {
+      if (writeModal.classList.contains("hidden")) return;
+      const items = e.clipboardData && e.clipboardData.items;
+      if (!items) return;
+      for (const it of items) {
+        if (it.kind === "file") {
+          const f = it.getAsFile();
+          if (f) { handleSelectedFile(f); showToast("붙여넣은 파일을 첨부했습니다."); break; }
+        }
+      }
+    });
+
+    // 컬러 팔레트 선택
+    document.getElementById("colorPalette").addEventListener("click", (e) => {
+      const sw = e.target.closest(".swatch");
+      if (!sw) return;
+      selectedColor = sw.dataset.color;
+      document.querySelectorAll(".swatch").forEach(el => {
+        const active = el === sw;
+        el.classList.toggle("border-white", active);
+        el.classList.toggle("border-transparent", !active);
+        el.classList.toggle("ring-2", active);
+        el.classList.toggle("ring-white/40", active);
+        el.classList.toggle("scale-110", active);
+      });
+    });
+
+    function openWriteModal() {
+      const savedAuthor = localStorage.getItem(AUTHOR_KEY);
+      if (savedAuthor) document.getElementById("authorInput").value = savedAuthor;
+      writeModal.classList.remove("hidden");
+      writeModal.classList.add("flex");
+    }
+    function closeWriteModal() {
+      writeModal.classList.add("hidden");
+      writeModal.classList.remove("flex");
+    }
+    document.getElementById("openWriteBtn").addEventListener("click", openWriteModal);
+    document.getElementById("headerWriteBtn").addEventListener("click", openWriteModal);
+    document.getElementById("closeWriteBtn").addEventListener("click", closeWriteModal);
+    writeModal.addEventListener("click", (e) => { if (e.target === writeModal) closeWriteModal(); });
+
+    // 새 카드 제출
+    document.getElementById("postForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const author = document.getElementById("authorInput").value.trim();
+      const category = document.getElementById("categorySelect").value;
+      const title = document.getElementById("titleInput").value.trim();
+      const content = document.getElementById("contentInput").value.trim();
+      const linkUrl = document.getElementById("linkInput").value.trim();
+
+      if (!author) { showToast("이름을 입력해 주세요."); return; }
+      if (!content && !stagedFile && !linkUrl) { showToast("내용, 파일, 링크 중 하나는 입력해 주세요."); return; }
+      if (linkUrl && !sanitizeUrl(linkUrl)) { showToast("링크는 http:// 또는 https://로 시작해야 합니다."); return; }
+
+      localStorage.setItem(AUTHOR_KEY, author);
+      const submitBtn = document.getElementById("submitBtn");
+      submitBtn.disabled = true;
+      submitBtn.textContent = stagedFile ? "파일 업로드 중... (용량에 따라 수 초 소요)" : "등록 중...";
+
+      try {
+        if (IS_DEMO) {
+          allPosts.unshift({
+            id: "demo_" + Date.now(),
+            created_at: new Date().toISOString(),
+            author,
+            category,
+            title,
+            content,
+            media_type: stagedFile ? stagedFile.mediaType : "none",
+            file_id: "",
+            file_name: stagedFile ? stagedFile.fileName : "",
+            file_size: stagedFile ? stagedFile.fileSize : 0,
+            local_url: stagedFile ? stagedFile.localUrl : "",
+            link_url: linkUrl,
+            color: selectedColor,
+            likes: 0,
+            comments: []
+          });
+        } else {
+          const payload = { action: "create", author, category, title, content, linkUrl, color: selectedColor };
+          if (stagedFile) {
+            payload.mediaType = stagedFile.mediaType;
+            payload.fileName = stagedFile.fileName;
+            payload.fileMime = stagedFile.fileMime;
+            payload.fileBase64 = stagedFile.fileBase64;
+          }
+          const res = await postToAppsScript(payload);
+          if (!res.ok) throw new Error(res.error || "등록 실패");
+          allPosts.unshift(res.item);
+        }
+
+        document.getElementById("titleInput").value = "";
+        document.getElementById("contentInput").value = "";
+        document.getElementById("linkInput").value = "";
+        clearStagedFile();
+        closeWriteModal();
+        renderBoard();
+        showToast("보드에 새 카드가 등록되었습니다!");
+      } catch (err) {
+        console.error(err);
+        showToast("업로드에 실패했습니다. 파일 크기(20MB 이하)와 배포 설정을 확인해 주세요.");
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "보드에 등록하기";
+      }
+    });
+
+    // QR 공유 모달
+    const qrBox = document.getElementById("qrBox");
+    const qrUrlInput = document.getElementById("qrUrlInput");
+    const qrHelpText = document.getElementById("qrHelpText");
+
+    function renderQr(url) {
+      qrBox.innerHTML = "";
+      if (typeof QRCode === "undefined") { qrBox.textContent = "QR 라이브러리 로드 실패"; return; }
+      new QRCode(qrBox, { text: url, width: 210, height: 210, colorDark: "#161519", colorLight: "#ffffff" });
+    }
+    function closeQrModal() {
+      qrModal.classList.add("hidden");
+      qrModal.classList.remove("flex");
+    }
+
+    document.getElementById("qrOpenBtn").addEventListener("click", () => {
+      const url = window.location.href;
+      qrUrlInput.value = url;
+      qrHelpText.textContent = (url.startsWith("file://") || url.startsWith("about:"))
+        ? "현재 미리보기/로컬 환경입니다. 배포된 웹 주소를 아래에 입력하고 [적용]을 눌러 QR을 생성하세요."
+        : "스마트폰 카메라로 스캔하면 로그인 없이 바로 글·미디어 업로드와 댓글 참여가 가능합니다.";
+      renderQr(url);
+      qrModal.classList.remove("hidden");
+      qrModal.classList.add("flex");
+    });
+    document.getElementById("qrUpdateBtn").addEventListener("click", () => {
+      if (qrUrlInput.value.trim()) { renderQr(qrUrlInput.value.trim()); showToast("QR 코드를 갱신했습니다."); }
+    });
+    document.getElementById("copyUrlBtn").addEventListener("click", () => {
+      const ok = copyTextSafe(qrUrlInput.value.trim());
+      showToast(ok ? "링크를 클립보드에 복사했습니다." : "주소를 직접 선택해 복사해 주세요.");
+    });
+    document.getElementById("downloadQrBtn").addEventListener("click", () => {
+      const c = qrBox.querySelector("canvas");
+      const i = qrBox.querySelector("img");
+      const src = c ? c.toDataURL("image/png") : (i ? i.src : "");
+      if (!src) return;
+      const a = document.createElement("a");
+      a.href = src;
+      a.download = "kiseboard-qr.png";
+      a.click();
+    });
+    document.getElementById("closeQrBtn").addEventListener("click", closeQrModal);
+    qrModal.addEventListener("click", (e) => { if (e.target === qrModal) closeQrModal(); });
+    lightbox.addEventListener("click", () => { lightbox.classList.add("hidden"); lightbox.classList.remove("flex"); });
+
+    searchInput.addEventListener("input", renderBoard);
+    document.getElementById("refreshBtn").addEventListener("click", () => loadPosts({ background: false, silent: false }));
+
+    // 앱 시작
+    initCategories();
+    applyLayout(currentLayout);
+    loadPosts({ background: false, silent: true });
+
+    if (!IS_DEMO && POLL_INTERVAL_SEC > 0) {
+      setInterval(() => {
+        if (writeModal.classList.contains("hidden") && presentOverlay.classList.contains("hidden")) {
+          loadPosts({ background: true, silent: true });
+        }
+      }, POLL_INTERVAL_SEC * 1000);
+    }
+  </script>
+</body>
+</html>
