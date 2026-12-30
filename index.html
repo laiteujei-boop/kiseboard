@@ -334,24 +334,40 @@
   </div>
 
   <!-- QR 공유 모달 -->
-  <div id="qrModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm items-center justify-center p-4">
-    <div class="w-full max-w-md rounded-[22px] bg-[#111113] text-white p-6 sm:p-7 border border-white/20 shadow-2xl">
-      <div class="flex items-center justify-between mb-4">
-        <h2 class="text-lg font-black tracking-tight">QR 코드로 바로 참여</h2>
+  <div id="qrModal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-md items-center justify-center p-4">
+    <div class="w-full max-w-md max-h-[94vh] overflow-y-auto rounded-[24px] bg-[#111113] text-white p-5 sm:p-6 border border-white/20 shadow-2xl">
+      <div class="flex items-center justify-between mb-3.5">
+        <div>
+          <span class="font-mono text-[10px] font-black tracking-widest text-[#FFEE00] uppercase">STYLISH QR POSTER</span>
+          <h2 class="text-lg font-black tracking-tight">QR 코드로 바로 참여</h2>
+        </div>
         <button id="closeQrBtn" type="button" class="w-9 h-9 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold">✕</button>
       </div>
-      <div class="flex flex-col items-center text-center space-y-4">
-        <div id="qrBox" class="p-4 bg-white rounded-2xl"></div>
-        <p id="qrHelpText" class="text-xs sm:text-sm text-white/65 leading-relaxed">
-          스마트폰 카메라로 스캔하면 로그인 없이 바로 글·미디어 업로드와 댓글 참여가 가능합니다.
+
+      <div class="flex flex-col items-center text-center space-y-3.5">
+        <!-- 4종 비비드 QR 포스터 테마 선택 -->
+        <div id="qrThemePicker" class="w-full grid grid-cols-4 gap-1.5 bg-black p-1.5 rounded-xl border border-white/15">
+          <button type="button" data-qr-theme="yellow" class="qr-theme-btn py-1.5 rounded-lg text-xs font-black bg-[#FFEE00] text-black transition-all">옐로우</button>
+          <button type="button" data-qr-theme="magenta" class="qr-theme-btn py-1.5 rounded-lg text-xs font-bold text-white/65 hover:text-white transition-all">마젠타</button>
+          <button type="button" data-qr-theme="orange" class="qr-theme-btn py-1.5 rounded-lg text-xs font-bold text-white/65 hover:text-white transition-all">오렌지</button>
+          <button type="button" data-qr-theme="black" class="qr-theme-btn py-1.5 rounded-lg text-xs font-bold text-white/65 hover:text-white transition-all">블랙</button>
+        </div>
+
+        <!-- 고해상도 커스텀 QR 포스터 캔버스 (클릭 시 전체화면 확대) -->
+        <div id="qrBox" class="w-full flex justify-center cursor-zoom-in group" title="클릭해서 스크린 전체화면으로 크게 띄우기"></div>
+
+        <p id="qrHelpText" class="text-xs text-white/60 leading-relaxed">
+          카드를 클릭하면 빔프로젝터용 전체화면으로 크게 띄울 수 있습니다.
         </p>
+
         <div class="w-full flex gap-2">
           <input id="qrUrlInput" type="text" placeholder="https://..." class="flex-1 px-3.5 py-2 rounded-lg border border-white/20 bg-black font-mono text-xs text-white outline-none focus:border-[#FFEE00]" />
           <button id="qrUpdateBtn" type="button" class="px-4 py-2 rounded-lg bg-white hover:bg-[#FFEE00] text-black text-xs font-black">적용</button>
         </div>
+
         <div class="w-full grid grid-cols-2 gap-2.5">
           <button id="copyUrlBtn" type="button" class="py-2.5 rounded-lg border border-white/20 hover:bg-white/10 text-sm font-bold text-white transition-colors">링크 복사</button>
-          <button id="downloadQrBtn" type="button" class="py-2.5 rounded-lg bg-[#FF00E5] hover:bg-[#ff33eb] text-black text-sm font-black transition-colors">QR 이미지 저장</button>
+          <button id="downloadQrBtn" type="button" class="py-2.5 rounded-lg bg-[#FFEE00] hover:bg-[#fff44d] text-black text-sm font-black transition-colors">포스터 PNG 저장</button>
         </div>
       </div>
     </div>
@@ -389,7 +405,8 @@
     const NAV_BRAND = "KISEBOARD";
     const BOARD_TITLE_HTML = '우리들의 생각과 <span class="inline-block px-2.5 py-0.5 rounded-lg bg-[#FF3B00] text-black -rotate-1">결과물</span>을<br class="hidden sm:inline" /> 공유해보자';
     const BOARD_SUBTITLE = "사진, 영상, 음악, 문서, 링크를 QR 스캔 한 번으로 바로 올리고 서로의 카드에 댓글로 피드백을 남겨 보세요.";
-    const API_URL = "https://script.google.com/macros/s/AKfycbz6GXlK9rMnkQR5pRtQPIrHw2wzyQ5DdpKDuurLr0pvgsrqE3VGXiLFQPXgA07rla7R/exec"
+    const API_URL = "https://script.google.com/macros/s/AKfycbz6GXlK9rMnkQR5pRtQPIrHw2wzyQ5DdpKDuurLr0pvgsrqE3VGXiLFQPXgA07rla7R/exec
+"
     const CATEGORIES = ["작품공유", "레퍼런스", "자료실", "한마디"];
     const MAX_FILE_MB = 20;
     const POLL_INTERVAL_SEC = 20;
@@ -1332,282 +1349,284 @@
       if (presentList.length <= 1) { showToast("카드가 1개뿐입니다."); return; }
       let next = presentIdx;
       while (next === presentIdx) next = Math.floor(Math.random() * presentList.length);
-      presentIdx = next;
-      renderPresentationSlide();
-      showToast(`🎲 ${presentList[presentIdx].author}님의 카드가 뽑혔습니다!`);
-    });
-    presentLikeBtn.addEventListener("click", () => { if (presentList[presentIdx]) handleLike(presentList[presentIdx].id); });
-    presentCardPanel.addEventListener("click", (e) => {
-      const imgWrap = e.target.closest(".card-img-wrap");
-      if (imgWrap) {
-        lightboxImg.src = imgWrap.dataset.img;
-        lightbox.classList.remove("hidden");
-        lightbox.classList.add("flex");
-      }
-    });
-    presentCommentsList.addEventListener("click", (e) => {
-      const btn = e.target.closest("button[data-action='delete-comment']");
-      if (btn) handleDeleteComment(btn.dataset.postId, btn.dataset.commentId);
-    });
-    document.getElementById("presentCommentForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const item = presentList[presentIdx];
-      if (!item) return;
-      const authorEl = document.getElementById("presentCommentAuthor");
-      const textEl = document.getElementById("presentCommentText");
-      const submitBtn = document.getElementById("presentCommentSubmit");
-      const author = authorEl.value.trim();
-      const content = textEl.value.trim();
-      if (!author || !content) return;
-
-      submitBtn.disabled = true;
-      submitBtn.textContent = "등록 중...";
-      try {
-        const ok = await handleAddComment(item.id, author, content);
-        if (ok) textEl.value = "";
-      } catch { showToast("댓글 등록에 실패했습니다."); }
-      finally { submitBtn.disabled = false; submitBtn.textContent = "댓글 등록"; }
-    });
-
-    window.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") {
-        if (!lightbox.classList.contains("hidden")) { lightbox.classList.add("hidden"); lightbox.classList.remove("flex"); }
-        else if (!pinModal.classList.contains("hidden")) closePinDialog();
-        else if (!writeModal.classList.contains("hidden")) closeWriteModal();
-        else if (!qrModal.classList.contains("hidden")) closeQrModal();
-        else if (!presentOverlay.classList.contains("hidden")) closePresentation();
-        return;
-      }
-      if (presentOverlay.classList.contains("hidden")) return;
-      const tag = (document.activeElement && document.activeElement.tagName || "").toLowerCase();
-      if (tag === "input" || tag === "textarea") return;
-      if (e.key === "ArrowRight") { presentIdx++; renderPresentationSlide(); }
-      else if (e.key === "ArrowLeft") { presentIdx--; renderPresentationSlide(); }
-    });
-
-    // 파일 첨부 핸들러 (클릭 / 드래그 앤 드롭 / Ctrl+V)
-    const uploadTrigger = document.getElementById("uploadTrigger");
-    const fileInput = document.getElementById("fileInput");
-    const fileStatus = document.getElementById("fileStatus");
-    const previewBox = document.getElementById("previewBox");
-    const previewContent = document.getElementById("previewContent");
-    const previewMetaText = document.getElementById("previewMetaText");
-
-    async function handleSelectedFile(file) {
-      if (!file) return;
-      const mediaType = detectMediaType(file);
-      const maxBytes = MAX_FILE_MB * 1024 * 1024;
-      if (mediaType !== "image" && file.size > maxBytes) {
-        showToast(`파일 크기가 ${MAX_FILE_MB}MB를 넘습니다. 드라이브나 유튜브 링크를 아래 칸에 붙여넣어 주세요.`);
-        fileInput.value = "";
-        return;
-      }
-
-      fileStatus.textContent = "파일을 준비하는 중...";
-      try {
-        if (mediaType === "image") {
-          const imgRes = await compressImageToBase64(file);
-          if (imgRes.size > maxBytes) { showToast(`압축 후에도 ${MAX_FILE_MB}MB를 초과합니다.`); return; }
-          stagedFile = {
-            mediaType: "image",
-            fileName: file.name || "pasted_image.jpg",
-            fileMime: imgRes.mime,
-            fileSize: imgRes.size,
-            fileBase64: imgRes.base64,
-            localUrl: imgRes.localUrl
-          };
-          previewContent.innerHTML = `<img src="${imgRes.localUrl}" alt="미리보기" class="w-full max-h-52 object-contain rounded-xl bg-white" />`;
-        } else {
-          const base64 = await readFileToBase64(file);
-          const objUrl = URL.createObjectURL(file);
-          stagedFile = {
-            mediaType,
-            fileName: file.name,
-            fileMime: file.type || "application/octet-stream",
-            fileSize: file.size,
-            fileBase64: base64,
-            localUrl: objUrl
-          };
-          if (mediaType === "video") {
-            previewContent.innerHTML = `<video controls playsinline src="${objUrl}" class="w-full max-h-52 rounded-xl bg-[#161519]"></video>`;
-          } else if (mediaType === "audio") {
-            previewContent.innerHTML = `<audio controls src="${objUrl}" class="w-full"></audio>`;
-          } else {
-            previewContent.innerHTML = `
-              <div class="flex items-center gap-3 p-1">
-                <div class="w-10 h-10 rounded-lg bg-[#FFEE00] text-black font-mono font-black text-xs flex items-center justify-center">${escapeHtml(getFileExt(file.name))}</div>
-                <div class="min-w-0">
-                  <div class="text-sm font-bold text-white truncate">${escapeHtml(file.name)}</div>
-                  <div class="font-mono text-xs text-white/55">${formatBytes(file.size)}</div>
-                </div>
-              </div>
-            `;
-          }
-        }
-        const typeLabel = { image: "IMG", video: "VID", audio: "AUD", file: "FILE" }[stagedFile.mediaType];
-        previewMetaText.textContent = `[${typeLabel}] ${stagedFile.fileName} (${formatBytes(stagedFile.fileSize)})`;
-        previewBox.classList.remove("hidden");
-        fileStatus.textContent = "파일이 준비되었습니다. 다른 파일을 선택하면 교체됩니다.";
-      } catch (err) {
-        console.error(err);
-        stagedFile = null;
-        fileStatus.textContent = "파일을 처리하지 못했습니다. 다시 선택해 주세요.";
-      }
-    }
-
-    function clearStagedFile() {
-      stagedFile = null;
-      fileInput.value = "";
-      previewBox.classList.add("hidden");
-      previewContent.innerHTML = "";
-      fileStatus.innerHTML = 'JPG/PNG/GIF · MP4/MOV · MP3/WAV/M4A · PDF/HWP/PPT/ZIP<br />PC에서는 화면 캡처 후 <strong class="text-[#FFEE00]">Ctrl+V</strong> 바로 붙여넣기 가능';
-    }
-
-    uploadTrigger.addEventListener("click", () => fileInput.click());
-    fileInput.addEventListener("change", (e) => handleSelectedFile(e.target.files[0]));
-    document.getElementById("removeFileBtn").addEventListener("click", clearStagedFile);
-    uploadTrigger.addEventListener("dragover", (e) => { e.preventDefault(); uploadTrigger.classList.add("border-[#FF00E5]", "bg-[#FF00E5]/15"); });
-    uploadTrigger.addEventListener("dragleave", () => uploadTrigger.classList.remove("border-[#FF00E5]", "bg-[#FF00E5]/15"));
-    uploadTrigger.addEventListener("drop", (e) => {
-      e.preventDefault();
-      uploadTrigger.classList.remove("border-[#FF00E5]", "bg-[#FF00E5]/15");
-      if (e.dataTransfer.files && e.dataTransfer.files[0]) handleSelectedFile(e.dataTransfer.files[0]);
-    });
-    window.addEventListener("paste", (e) => {
-      if (writeModal.classList.contains("hidden")) return;
-      const items = e.clipboardData && e.clipboardData.items;
-      if (!items) return;
-      for (const it of items) {
-        if (it.kind === "file") {
-          const f = it.getAsFile();
-          if (f) { handleSelectedFile(f); showToast("붙여넣은 파일을 첨부했습니다."); break; }
-        }
-      }
-    });
-
-    // 컬러 팔레트 선택
-    document.getElementById("colorPalette").addEventListener("click", (e) => {
-      const sw = e.target.closest(".swatch");
-      if (!sw) return;
-      selectedColor = sw.dataset.color;
-      document.querySelectorAll(".swatch").forEach(el => {
-        const active = el === sw;
-        el.classList.toggle("border-white", active);
-        el.classList.toggle("border-transparent", !active);
-        el.classList.toggle("ring-2", active);
-        el.classList.toggle("ring-white/40", active);
-        el.classList.toggle("scale-110", active);
-      });
-    });
-
-    function openWriteModal() {
-      const savedAuthor = localStorage.getItem(AUTHOR_KEY);
-      if (savedAuthor) document.getElementById("authorInput").value = savedAuthor;
-      writeModal.classList.remove("hidden");
-      writeModal.classList.add("flex");
-    }
-    function closeWriteModal() {
-      writeModal.classList.add("hidden");
-      writeModal.classList.remove("flex");
-    }
-    document.getElementById("openWriteBtn").addEventListener("click", openWriteModal);
-    document.getElementById("headerWriteBtn").addEventListener("click", openWriteModal);
-    document.getElementById("closeWriteBtn").addEventListener("click", closeWriteModal);
-    writeModal.addEventListener("click", (e) => { if (e.target === writeModal) closeWriteModal(); });
-
-    // 새 카드 제출
-    document.getElementById("postForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const author = document.getElementById("authorInput").value.trim();
-      const category = document.getElementById("categorySelect").value;
-      const title = document.getElementById("titleInput").value.trim();
-      const content = document.getElementById("contentInput").value.trim();
-      const linkUrl = document.getElementById("linkInput").value.trim();
-
-      if (!author) { showToast("이름을 입력해 주세요."); return; }
-      if (!content && !stagedFile && !linkUrl) { showToast("내용, 파일, 링크 중 하나는 입력해 주세요."); return; }
-      if (linkUrl && !sanitizeUrl(linkUrl)) { showToast("링크는 http:// 또는 https://로 시작해야 합니다."); return; }
-
-      localStorage.setItem(AUTHOR_KEY, author);
-      const submitBtn = document.getElementById("submitBtn");
-      submitBtn.disabled = true;
-      submitBtn.textContent = stagedFile ? "파일 업로드 중... (용량에 따라 수 초 소요)" : "등록 중...";
-
-      try {
-        if (IS_DEMO) {
-          allPosts.unshift({
-            id: "demo_" + Date.now(),
-            created_at: new Date().toISOString(),
-            author,
-            category,
-            title,
-            content,
-            media_type: stagedFile ? stagedFile.mediaType : "none",
-            file_id: "",
-            file_name: stagedFile ? stagedFile.fileName : "",
-            file_size: stagedFile ? stagedFile.fileSize : 0,
-            local_url: stagedFile ? stagedFile.localUrl : "",
-            link_url: linkUrl,
-            color: selectedColor,
-            likes: 0,
-            comments: []
-          });
-        } else {
-          const payload = { action: "create", author, category, title, content, linkUrl, color: selectedColor };
-          if (stagedFile) {
-            payload.mediaType = stagedFile.mediaType;
-            payload.fileName = stagedFile.fileName;
-            payload.fileMime = stagedFile.fileMime;
-            payload.fileBase64 = stagedFile.fileBase64;
-          }
-          const res = await postToAppsScript(payload);
-          if (!res.ok) throw new Error(res.error || "등록 실패");
-          allPosts.unshift(res.item);
-        }
-
-        document.getElementById("titleInput").value = "";
-        document.getElementById("contentInput").value = "";
-        document.getElementById("linkInput").value = "";
-        clearStagedFile();
-        closeWriteModal();
-        renderBoard();
-        showToast("보드에 새 카드가 등록되었습니다!");
-      } catch (err) {
-        console.error(err);
-        showToast("업로드에 실패했습니다. 파일 크기(20MB 이하)와 배포 설정을 확인해 주세요.");
-      } finally {
-        submitBtn.disabled = false;
-        submitBtn.textContent = "보드에 등록하기";
-      }
-    });
-
-    // QR 공유 모달
+    // QR 공유 모달 (고해상도 둥근 도트 + 비비드 포스터 캔버스 렌더러)
     const qrBox = document.getElementById("qrBox");
     const qrUrlInput = document.getElementById("qrUrlInput");
     const qrHelpText = document.getElementById("qrHelpText");
+    const qrThemePicker = document.getElementById("qrThemePicker");
+    let currentQrTheme = "yellow";
+
+    const QR_POSTER_THEMES = {
+      yellow: {
+        outerBg: "#FFEE00", outerStroke: "#FFEE00", headerText: "#000000",
+        pillBg: "#000000", pillText: "#FFEE00",
+        dotColor: "#0A0A0C", eyeOuter: "#0A0A0C", eyeInner: "#FF3B00",
+        badgeBg: "#0A0A0C", badgeText: "#FFEE00",
+        footerSub: "rgba(0,0,0,0.62)", btnActive: "bg-[#FFEE00] text-black"
+      },
+      magenta: {
+        outerBg: "#FF00E5", outerStroke: "#FF00E5", headerText: "#000000",
+        pillBg: "#000000", pillText: "#FF00E5",
+        dotColor: "#0A0A0C", eyeOuter: "#0A0A0C", eyeInner: "#FF00E5",
+        badgeBg: "#0A0A0C", badgeText: "#FF00E5",
+        footerSub: "rgba(0,0,0,0.68)", btnActive: "bg-[#FF00E5] text-black"
+      },
+      orange: {
+        outerBg: "#FF3B00", outerStroke: "#FF3B00", headerText: "#000000",
+        pillBg: "#000000", pillText: "#FFFFFF",
+        dotColor: "#0A0A0C", eyeOuter: "#0A0A0C", eyeInner: "#FF3B00",
+        badgeBg: "#0A0A0C", badgeText: "#FF3B00",
+        footerSub: "rgba(0,0,0,0.68)", btnActive: "bg-[#FF3B00] text-black"
+      },
+      black: {
+        outerBg: "#0B0B0D", outerStroke: "#32323A", headerText: "#FFFFFF",
+        pillBg: "#FFEE00", pillText: "#000000",
+        dotColor: "#0A0A0C", eyeOuter: "#0A0A0C", eyeInner: "#FF3B00",
+        badgeBg: "#FFEE00", badgeText: "#000000",
+        footerSub: "rgba(255,255,255,0.58)", btnActive: "bg-white text-black"
+      }
+    };
+
+    // 모든 브라우저 호환 둥근 사각형 패스 헬퍼
+    function drawRoundRectPath(ctx, x, y, w, h, r) {
+      const radius = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + radius, y);
+      ctx.arcTo(x + w, y, x + w, y + h, radius);
+      ctx.arcTo(x + w, y + h, x, y + h, radius);
+      ctx.arcTo(x, y + h, x, y, radius);
+      ctx.arcTo(x, y, x + w, y, radius);
+      ctx.closePath();
+    }
+
+    function updateQrThemeButtons() {
+      qrThemePicker.querySelectorAll(".qr-theme-btn").forEach(btn => {
+        const key = btn.dataset.qrTheme;
+        const active = key === currentQrTheme;
+        const activeCls = (QR_POSTER_THEMES[key] || QR_POSTER_THEMES.yellow).btnActive;
+        btn.className = active
+          ? `qr-theme-btn py-1.5 rounded-lg text-xs font-black transition-all ${activeCls}`
+          : "qr-theme-btn py-1.5 rounded-lg text-xs font-bold text-white/60 hover:text-white transition-all";
+      });
+    }
 
     function renderQr(url) {
       qrBox.innerHTML = "";
-      if (typeof QRCode === "undefined") { qrBox.textContent = "QR 라이브러리 로드 실패"; return; }
-      new QRCode(qrBox, { text: url, width: 210, height: 210, colorDark: "#161519", colorLight: "#ffffff" });
+      if (typeof QRCode === "undefined") {
+        qrBox.textContent = "QR 라이브러리 로드 실패";
+        return;
+      }
+
+      const theme = QR_POSTER_THEMES[currentQrTheme] || QR_POSTER_THEMES.yellow;
+      const safeUrl = String(url || "").trim() || window.location.href;
+      // URL이 짧을 때는 30% 복원력(H)을 써서 중앙 로고 엠블럼을 안전하게 삽입
+      const useCenterBadge = safeUrl.length <= 120;
+      const level = useCenterBadge ? QRCode.CorrectLevel.H : QRCode.CorrectLevel.M;
+
+      let qrModel = null;
+      const scratch = document.createElement("div");
+      try {
+        const qrInstance = new QRCode(scratch, {
+          text: safeUrl,
+          width: 256,
+          height: 256,
+          correctLevel: level
+        });
+        qrModel = qrInstance && qrInstance._oQRCode ? qrInstance._oQRCode : null;
+      } catch (err) {
+        console.error(err);
+      }
+
+      // 고해상도 포스터 캔버스 (720 x 880)
+      const W = 720;
+      const H = 880;
+      const canvas = document.createElement("canvas");
+      canvas.width = W;
+      canvas.height = H;
+      canvas.className = "w-[255px] sm:w-[275px] h-auto rounded-2xl shadow-2xl transition-transform duration-200 group-hover:scale-[1.02]";
+      const ctx = canvas.getContext("2d");
+
+      // 1) 포스터 외곽 컬러 블록
+      drawRoundRectPath(ctx, 4, 4, W - 8, H - 8, 44);
+      ctx.fillStyle = theme.outerBg;
+      ctx.fill();
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = theme.outerStroke;
+      ctx.stroke();
+
+      // 2) 상단 브랜드 헤더 (KISEBOARD + LIVE QR 배지)
+      ctx.save();
+      ctx.translate(68, 78);
+      ctx.rotate(0.22);
+      drawRoundRectPath(ctx, -11, -11, 22, 22, 5);
+      ctx.fillStyle = currentQrTheme === "orange" ? "#000000" : "#FF3B00";
+      ctx.fill();
+      ctx.restore();
+
+      ctx.fillStyle = theme.headerText;
+      ctx.font = '900 34px "Inter", "Noto Sans KR", sans-serif';
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(NAV_BRAND, 96, 80);
+
+      drawRoundRectPath(ctx, W - 188, 56, 132, 46, 12);
+      ctx.fillStyle = theme.pillBg;
+      ctx.fill();
+      ctx.fillStyle = theme.pillText;
+      ctx.font = '800 18px "JetBrains Mono", monospace';
+      ctx.textAlign = "center";
+      ctx.fillText("LIVE QR", W - 122, 80);
+
+      // 3) 스캔 인식률을 극대화하는 순백 화이트 내부 프레임
+      const boxX = 56;
+      const boxY = 132;
+      const boxSize = W - 112; // 608px
+      drawRoundRectPath(ctx, boxX, boxY, boxSize, boxSize, 36);
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fill();
+
+      const quiet = 42;
+      const qrX = boxX + quiet;
+      const qrY = boxY + quiet;
+      const qrSize = boxSize - quiet * 2; // 524px
+
+      if (qrModel && typeof qrModel.getModuleCount === "function") {
+        const count = qrModel.getModuleCount();
+        const cell = qrSize / count;
+        const center = (count - 1) / 2;
+        const cutoutHalf = useCenterBadge ? count * 0.125 : 0;
+
+        const isFinderZone = (r, c) =>
+          (r < 7 && c < 7) ||
+          (r < 7 && c >= count - 7) ||
+          (r >= count - 7 && c < 7);
+
+        const isCenterCutout = (r, c) =>
+          useCenterBadge && Math.abs(r - center) < cutoutHalf && Math.abs(c - center) < cutoutHalf;
+
+        // 3-1) 데이터 모듈을 부드러운 둥근 도트 스타일로 렌더링
+        ctx.fillStyle = theme.dotColor;
+        const dotSize = cell * 0.86;
+        const dotOffset = (cell - dotSize) / 2;
+        const dotRadius = dotSize * 0.42;
+
+        for (let r = 0; r < count; r++) {
+          for (let c = 0; c < count; c++) {
+            if (!qrModel.isDark(r, c)) continue;
+            if (isFinderZone(r, c) || isCenterCutout(r, c)) continue;
+            drawRoundRectPath(
+              ctx,
+              qrX + c * cell + dotOffset,
+              qrY + r * cell + dotOffset,
+              dotSize,
+              dotSize,
+              dotRadius
+            );
+            ctx.fill();
+          }
+        }
+
+        // 3-2) 3개 모서리 파인더(눈)를 모던한 둥근 이중 프레임으로 렌더링
+        const drawFinderEye = (startRow, startCol) => {
+          const x = qrX + startCol * cell;
+          const y = qrY + startRow * cell;
+          const outer = 7 * cell;
+
+          drawRoundRectPath(ctx, x, y, outer, outer, cell * 1.9);
+          ctx.fillStyle = theme.eyeOuter;
+          ctx.fill();
+
+          drawRoundRectPath(ctx, x + cell, y + cell, 5 * cell, 5 * cell, cell * 1.25);
+          ctx.fillStyle = "#FFFFFF";
+          ctx.fill();
+
+          drawRoundRectPath(ctx, x + 2 * cell, y + 2 * cell, 3 * cell, 3 * cell, cell * 0.9);
+          ctx.fillStyle = theme.eyeInner;
+          ctx.fill();
+        };
+
+        drawFinderEye(0, 0);
+        drawFinderEye(0, count - 7);
+        drawFinderEye(count - 7, 0);
+
+        // 3-3) 중앙 KISE 엠블럼 배지
+        if (useCenterBadge) {
+          const outerBadge = qrSize * 0.235;
+          const innerBadge = qrSize * 0.185;
+          const cx = qrX + qrSize / 2;
+          const cy = qrY + qrSize / 2;
+
+          drawRoundRectPath(ctx, cx - outerBadge / 2, cy - outerBadge / 2, outerBadge, outerBadge, 26);
+          ctx.fillStyle = "#FFFFFF";
+          ctx.fill();
+
+          drawRoundRectPath(ctx, cx - innerBadge / 2, cy - innerBadge / 2, innerBadge, innerBadge, 20);
+          ctx.fillStyle = theme.badgeBg;
+          ctx.fill();
+
+          ctx.fillStyle = theme.badgeText;
+          ctx.font = '900 54px "Inter", sans-serif';
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(NAV_BRAND.slice(0, 1), cx, cy + 3);
+        }
+      } else {
+        // 예비 폴백: 내부 QR 캔버스 그대로 배치
+        const fallbackCanvas = scratch.querySelector("canvas");
+        if (fallbackCanvas) ctx.drawImage(fallbackCanvas, qrX, qrY, qrSize, qrSize);
+      }
+
+      // 4) 하단 스캔 안내 문구 & 도메인 주소
+      ctx.fillStyle = theme.headerText;
+      ctx.font = '900 26px "Noto Sans KR", "Inter", sans-serif';
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("카메라로 스캔해서 바로 참여하세요", W / 2, 788);
+
+      const cleanDisplayUrl = safeUrl.replace(/^https?:\/\//i, "").replace(/\/$/, "");
+      const clippedUrl = cleanDisplayUrl.length > 36 ? cleanDisplayUrl.slice(0, 35) + "…" : cleanDisplayUrl;
+      ctx.fillStyle = theme.footerSub;
+      ctx.font = '700 18px "JetBrains Mono", monospace';
+      ctx.fillText(clippedUrl, W / 2, 830);
+
+      qrBox.appendChild(canvas);
     }
+
     function closeQrModal() {
       qrModal.classList.add("hidden");
       qrModal.classList.remove("flex");
     }
 
+    qrThemePicker.addEventListener("click", (e) => {
+      const btn = e.target.closest(".qr-theme-btn");
+      if (!btn) return;
+      currentQrTheme = btn.dataset.qrTheme;
+      updateQrThemeButtons();
+      renderQr(qrUrlInput.value.trim() || window.location.href);
+    });
+
+    // QR 포스터 클릭 시 빔프로젝터용 전체화면 라이트박스로 크게 보기
+    qrBox.addEventListener("click", () => {
+      const c = qrBox.querySelector("canvas");
+      if (!c) return;
+      lightboxImg.src = c.toDataURL("image/png");
+      lightbox.classList.remove("hidden");
+      lightbox.classList.add("flex");
+    });
+
     document.getElementById("qrOpenBtn").addEventListener("click", () => {
       const url = window.location.href;
       qrUrlInput.value = url;
       qrHelpText.textContent = (url.startsWith("file://") || url.startsWith("about:"))
-        ? "현재 미리보기/로컬 환경입니다. 배포된 웹 주소를 아래에 입력하고 [적용]을 눌러 QR을 생성하세요."
-        : "스마트폰 카메라로 스캔하면 로그인 없이 바로 글·미디어 업로드와 댓글 참여가 가능합니다.";
+        ? "현재 미리보기/로컬 환경입니다. 배포된 웹 주소를 입력하고 [적용]을 눌러 포스터 QR을 만드세요."
+        : "QR 포스터를 클릭하면 빔프로젝터용 전체화면으로 크게 띄울 수 있습니다.";
+      updateQrThemeButtons();
       renderQr(url);
       qrModal.classList.remove("hidden");
       qrModal.classList.add("flex");
     });
     document.getElementById("qrUpdateBtn").addEventListener("click", () => {
-      if (qrUrlInput.value.trim()) { renderQr(qrUrlInput.value.trim()); showToast("QR 코드를 갱신했습니다."); }
+      if (qrUrlInput.value.trim()) { renderQr(qrUrlInput.value.trim()); showToast("QR 포스터를 갱신했습니다."); }
     });
     document.getElementById("copyUrlBtn").addEventListener("click", () => {
       const ok = copyTextSafe(qrUrlInput.value.trim());
@@ -1615,12 +1634,10 @@
     });
     document.getElementById("downloadQrBtn").addEventListener("click", () => {
       const c = qrBox.querySelector("canvas");
-      const i = qrBox.querySelector("img");
-      const src = c ? c.toDataURL("image/png") : (i ? i.src : "");
-      if (!src) return;
+      if (!c) return;
       const a = document.createElement("a");
-      a.href = src;
-      a.download = "kiseboard-qr.png";
+      a.href = c.toDataURL("image/png");
+      a.download = `kiseboard-qr-${currentQrTheme}.png`;
       a.click();
     });
     document.getElementById("closeQrBtn").addEventListener("click", closeQrModal);
