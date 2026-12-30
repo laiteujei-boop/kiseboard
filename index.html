@@ -256,7 +256,6 @@
           <div class="lg:col-span-7 space-y-3.5">
             <div class="flex items-center gap-2 flex-wrap">
               <span id="boardHeroOrgPill" class="px-3 py-1 rounded-md bg-[#FF3B00] text-black font-black text-xs tracking-tight">기관명</span>
-              <span id="boardHeroCodeText" class="font-mono text-xs text-white/45">?board=default</span>
             </div>
             <h1 id="boardTitleText" class="text-3xl sm:text-5xl font-black tracking-[-0.04em] leading-[1.14] text-white">
               우리들의 생각과 결과물을 공유해보자
@@ -1732,7 +1731,6 @@
       orgPill.textContent = board.org_name;
       orgPill.style.backgroundColor = theme.hex;
 
-      document.getElementById("boardHeroCodeText").textContent = `?board=${board.board_id}`;
       document.getElementById("boardTitleText").textContent = board.title || "우리들의 생각과 결과물을 공유해보자";
       document.getElementById("boardSubtitleText").textContent = board.subtitle || "";
       document.getElementById("writeModalOrgBadge").textContent = board.org_name;
