@@ -6,7 +6,8 @@
   <title>KISEBOARD — 우리들의 생각과 결과물을 공유해보자</title>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- QR 코드 생성 라이브러리 -->
+  <!-- 안정적인 QR 매트릭스 생성 라이브러리 (1차: qrcode-generator, 2차 예비: qrcodejs) -->
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <!-- Inter & Noto Sans KR 웹 폰트 -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -310,7 +311,7 @@
 
         <div>
           <label for="linkInput" class="block text-xs font-bold text-white/70 mb-1.5">링크 첨부 (선택 — 유튜브·쇼츠·대용량 드라이브 영상·웹사이트)</label>
-          <input id="linkInput" type="url" placeholder="https://youtube.com/... 또는 공유 링크" maxlength="500" class="w-full px-3.5 py-2.5 rounded-lg border border-white/20 bg-black focus:border-[#FFEE00] text-sm text-white placeholder-white/35 outline-none transition-all" />
+          <input id="linkInput" type="text" placeholder="https://youtube.com/... 또는 공유 링크" maxlength="500" class="w-full px-3.5 py-2.5 rounded-lg border border-white/20 bg-black focus:border-[#FFEE00] text-sm text-white placeholder-white/35 outline-none transition-all" />
         </div>
 
         <!-- 6종 비비드 카드 컬러 선택 -->
@@ -405,18 +406,35 @@
     const NAV_BRAND = "KISEBOARD";
     const BOARD_TITLE_HTML = '우리들의 생각과 <span class="inline-block px-2.5 py-0.5 rounded-lg bg-[#FF3B00] text-black -rotate-1">결과물</span>을<br class="hidden sm:inline" /> 공유해보자';
     const BOARD_SUBTITLE = "사진, 영상, 음악, 문서, 링크를 QR 스캔 한 번으로 바로 올리고 서로의 카드에 댓글로 피드백을 남겨 보세요.";
-    const API_URL = "https://script.google.com/macros/s/AKfycbz6GXlK9rMnkQR5pRtQPIrHw2wzyQ5DdpKDuurLr0pvgsrqE3VGXiLFQPXgA07rla7R/exec
-"
+    const API_URL = "https://script.google.com/macros/s/AKfycbytIGs5P7pEenNjLI73g89m0Zxgr898LxNDOMxYCYMKhr2RzxFH3SolWqB9UfaSaGje/exec"
     const CATEGORIES = ["작품공유", "레퍼런스", "자료실", "한마디"];
     const MAX_FILE_MB = 20;
     const POLL_INTERVAL_SEC = 20;
     // ▲▲▲ 여기까지만 수정하면 바로 작동합니다 ▲▲▲
     // =========================================================
 
-    const IS_DEMO = !API_URL.trim();
+    const CLEAN_API_URL = String(API_URL || "").trim();
+    const IS_DEMO = !CLEAN_API_URL;
     const LIKED_KEY = "boardro_liked_v1";
     const AUTHOR_KEY = "boardro_author_v1";
     const LAYOUT_KEY = "boardro_layout_v1";
+
+    // 시크릿 모드·iframe 환경에서도 오류가 나지 않는 안전한 스토리지 헬퍼
+    function safeStorageGet(key, fallback = "") {
+      try {
+        const val = localStorage.getItem(key);
+        return val === null ? fallback : val;
+      } catch {
+        return fallback;
+      }
+    }
+    function safeStorageSet(key, value) {
+      try {
+        localStorage.setItem(key, value);
+      } catch {
+        // 스토리지 제한 환경에서는 메모리 상태로만 동작
+      }
+    }
 
     // 기존 구글 시트 color 키와 100% 호환되는 비비드 네온 컬러 블록 맵
     const CARD_THEMES = {
@@ -433,23 +451,26 @@
     let activeCategory = "전체";
     let activeMediaFilter = "all";
     let selectedColor = "lavender"; // 기본 선택: 핫 마젠타
-    let currentLayout = localStorage.getItem(LAYOUT_KEY) || "masonry"; // masonry | grid
-    let likedIds = new Set(JSON.parse(localStorage.getItem(LIKED_KEY) || "[]"));
+    let currentLayout = safeStorageGet(LAYOUT_KEY, "masonry"); // masonry | grid
+    let likedIds = new Set((() => {
+      try { return JSON.parse(safeStorageGet(LIKED_KEY, "[]")); }
+      catch { return []; }
+    })());
     let openCommentPostIds = new Set();
     let stagedFile = null;
     let presentList = [];
     let presentIdx = 0;
     let pendingPinCallback = null;
 
-    // DOM 참조
+    // 주요 DOM 요소 참조
     const boardEl = document.getElementById("board");
     const emptyEl = document.getElementById("emptyState");
     const postCountEl = document.getElementById("postCount");
     const statTotalPosts = document.getElementById("statTotalPosts");
     const statMediaCount = document.getElementById("statMediaCount");
     const statCommentCount = document.getElementById("statCommentCount");
-    const topNavCategories = document.getElementById("topNavCategories");
     const chipsEl = document.getElementById("categoryChips");
+    const topNavCategories = document.getElementById("topNavCategories");
     const mediaFilterChipsEl = document.getElementById("mediaFilterChips");
     const searchInput = document.getElementById("searchInput");
     const layoutToggleBtn = document.getElementById("layoutToggleBtn");
@@ -489,7 +510,10 @@
 
     function sanitizeUrl(url) {
       const u = String(url || "").trim();
-      return /^https?:\/\//i.test(u) ? u : "";
+      if (!u) return "";
+      if (/^https?:\/\//i.test(u)) return u;
+      if (/^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}(\/.*)?$/.test(u)) return "https://" + u;
+      return "";
     }
 
     function formatBytes(bytes) {
@@ -577,7 +601,7 @@
     // 레이아웃(담벼락 vs 그리드) 전환
     function applyLayout(layout) {
       currentLayout = layout === "grid" ? "grid" : "masonry";
-      localStorage.setItem(LAYOUT_KEY, currentLayout);
+      safeStorageSet(LAYOUT_KEY, currentLayout);
       layoutToggleText.textContent = currentLayout === "masonry" ? "담벼락" : "그리드";
       boardEl.className = currentLayout === "masonry"
         ? "columns-1 sm:columns-2 lg:columns-3 gap-5"
@@ -883,7 +907,7 @@
     // 인라인 댓글 영역 렌더링 (비비드 카드 위 고대비 블랙 UI)
     function renderCommentsDrawerHtml(item) {
       const comments = item.comments || [];
-      const savedAuthor = localStorage.getItem(AUTHOR_KEY) || "";
+      const savedAuthor = safeStorageGet(AUTHOR_KEY, "");
       const listHtml = comments.length
         ? `<div class="space-y-2 mb-3 max-h-56 overflow-y-auto pr-0.5">${comments.map(c => `
             <div class="rounded-xl bg-black/10 border border-black/15 px-3.5 py-2.5 text-xs text-black">
@@ -991,7 +1015,7 @@
       } else {
         presentIdx = 0;
       }
-      document.getElementById("presentCommentAuthor").value = localStorage.getItem(AUTHOR_KEY) || "";
+      document.getElementById("presentCommentAuthor").value = safeStorageGet(AUTHOR_KEY, "");
       presentOverlay.classList.remove("hidden");
       presentOverlay.classList.add("flex");
       document.body.style.overflow = "hidden";
@@ -1052,33 +1076,46 @@
         presentCommentsList.innerHTML = `<div class="text-center text-white/45 text-xs sm:text-sm py-10 leading-relaxed">아직 댓글이 없습니다.<br />발표를 들으며 응원 한마디를 남겨 보세요!</div>`;
       } else {
         presentCommentsList.innerHTML = comments.map(c => `
-          <div class="rounded-xl bg-black border border-white/15 p-3.5">
-            <div class="flex items-center justify-between gap-2 text-xs text-white/60 mb-1">
-              <span><strong class="text-[#FFEE00] font-bold">${escapeHtml(c.author)}</strong> · <span class="font-mono text-[11px]">${formatTime(c.created_at)}</span></span>
-              <button type="button" data-action="delete-comment" data-post-id="${escapeHtml(item.id)}" data-comment-id="${escapeHtml(c.comment_id)}" class="text-white/50 hover:text-[#FF3B00] font-semibold">삭제</button>
+          <div class="rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-xs text-white">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <span class="text-white/60"><strong class="font-black text-white">${escapeHtml(c.author)}</strong> · <span class="font-mono text-[11px]">${formatTime(c.created_at)}</span></span>
+              <button type="button" class="text-[11px] text-white/55 hover:text-[#FF3B00] font-bold underline" data-action="delete-comment" data-post-id="${escapeHtml(item.id)}" data-comment-id="${escapeHtml(c.comment_id)}">삭제</button>
             </div>
-            <p class="text-sm text-white/90 leading-relaxed whitespace-pre-wrap break-words">${escapeHtml(c.content)}</p>
+            <p class="leading-relaxed whitespace-pre-wrap break-words text-white/90">${escapeHtml(c.content)}</p>
           </div>
         `).join("");
       }
     }
 
+    // Apps Script 응답 파서 (HTML 로그인 페이지 등 오류 원인을 정확히 안내)
+    async function parseAppsScriptResponse(res) {
+      const rawText = await res.text();
+      try {
+        return JSON.parse(rawText);
+      } catch {
+        if (rawText.includes("accounts.google.com") || rawText.includes("ServiceLogin") || rawText.includes("<html") || rawText.includes("<!DOCTYPE")) {
+          throw new Error("구글 권한 오류: Apps Script 배포에서 액세스 권한을 [모든 사용자]로 설정하고 [새 버전]으로 재배포해 주세요.");
+        }
+        throw new Error("서버 응답을 해석할 수 없습니다. API_URL이 '/exec'로 끝나는 웹 앱 주소인지 확인해 주세요.");
+      }
+    }
+
     // Apps Script POST 헬퍼 (CORS 회피용 text/plain)
     async function postToAppsScript(payload) {
-      const res = await fetch(API_URL, {
+      const res = await fetch(CLEAN_API_URL, {
         method: "POST",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
         body: JSON.stringify(payload),
         redirect: "follow"
       });
-      return await res.json();
+      return await parseAppsScriptResponse(res);
     }
 
     // 좋아요 / 댓글 등록 / 삭제 로직
     async function handleLike(postId) {
       if (likedIds.has(postId)) { showToast("이미 좋아요를 누른 카드입니다."); return; }
       likedIds.add(postId);
-      localStorage.setItem(LIKED_KEY, JSON.stringify([...likedIds]));
+      safeStorageSet(LIKED_KEY, JSON.stringify([...likedIds]));
       const target = allPosts.find(p => p.id === postId);
       if (target) target.likes = Number(target.likes || 0) + 1;
 
@@ -1095,7 +1132,7 @@
       const target = allPosts.find(p => p.id === postId);
       if (!target) return false;
       if (!target.comments) target.comments = [];
-      localStorage.setItem(AUTHOR_KEY, author);
+      safeStorageSet(AUTHOR_KEY, author);
 
       if (IS_DEMO) {
         target.comments.push({
@@ -1255,8 +1292,8 @@
       }
 
       try {
-        const res = await fetch(API_URL, { method: "GET", redirect: "follow" });
-        const json = await res.json();
+        const res = await fetch(CLEAN_API_URL, { method: "GET", redirect: "follow" });
+        const json = await parseAppsScriptResponse(res);
         if (!json.ok) throw new Error(json.error || "불러오기 실패");
         const nextItems = json.items || [];
 
@@ -1285,7 +1322,7 @@
         if (!silent) showToast("최신 보드를 불러왔습니다.");
       } catch (err) {
         console.error(err);
-        if (!silent && !background) showToast("불러오기에 실패했습니다. API URL과 배포 권한을 확인해 주세요.");
+        if (!silent && !background) showToast(err.message || "불러오기에 실패했습니다. API URL과 배포 권한을 확인해 주세요.");
       }
     }
 
@@ -1566,7 +1603,7 @@
 
     // 글쓰기 모달 열기/닫기
     function openWriteModal() {
-      const savedAuthor = localStorage.getItem(AUTHOR_KEY);
+      const savedAuthor = safeStorageGet(AUTHOR_KEY, "");
       if (savedAuthor) document.getElementById("authorInput").value = savedAuthor;
       writeModal.classList.remove("hidden");
       writeModal.classList.add("flex");
@@ -1589,19 +1626,20 @@
       const category = document.getElementById("categorySelect").value;
       const title = document.getElementById("titleInput").value.trim();
       const content = document.getElementById("contentInput").value.trim();
-      const linkUrl = document.getElementById("linkInput").value.trim();
+      const rawLinkUrl = document.getElementById("linkInput").value.trim();
+      const linkUrl = rawLinkUrl ? sanitizeUrl(rawLinkUrl) : "";
 
       if (!author) { showToast("이름을 입력해 주세요."); return; }
-      if (!content && !stagedFile && !linkUrl) {
+      if (!content && !stagedFile && !rawLinkUrl) {
         showToast("내용, 파일, 링크 중 하나는 입력해 주세요.");
         return;
       }
-      if (linkUrl && !sanitizeUrl(linkUrl)) {
-        showToast("링크는 http:// 또는 https://로 시작해야 합니다.");
+      if (rawLinkUrl && !linkUrl) {
+        showToast("올바른 웹 링크 형식이 아닙니다. (예: https://...)");
         return;
       }
 
-      localStorage.setItem(AUTHOR_KEY, author);
+      safeStorageSet(AUTHOR_KEY, author);
       const submitBtn = document.getElementById("submitBtn");
       submitBtn.disabled = true;
       submitBtn.textContent = stagedFile ? "파일 업로드 중... (용량에 따라 수 초 소요)" : "올리는 중...";
@@ -1648,7 +1686,7 @@
         showToast("보드에 카드가 등록되었습니다!");
       } catch (err) {
         console.error(err);
-        showToast("업로드에 실패했습니다. 파일 크기(20MB 이하)와 배포 설정을 확인해 주세요.");
+        showToast(err.message || "업로드에 실패했습니다. 파일 크기(20MB 이하)와 배포 설정을 확인해 주세요.");
       } finally {
         submitBtn.disabled = false;
         submitBtn.textContent = "보드에 등록하기 ↗";
@@ -1687,13 +1725,13 @@
       black: {
         outerBg: "#0B0B0D", outerStroke: "#32323A", headerText: "#FFFFFF",
         pillBg: "#FFEE00", pillText: "#000000",
-        dotColor: "#0A0A0C", eyeOuter: "#0A0A0C", eyeInner: "#FF3B00",
-        badgeBg: "#FFEE00", badgeText: "#000000",
-        footerSub: "rgba(255,255,255,0.58)", btnActive: "bg-white text-black"
+        dotColor: "#0A0A0C", eyeOuter: "#0A0A0C", eyeInner: "#FF00E5",
+        badgeBg: "#0A0A0C", badgeText: "#FFEE00",
+        footerSub: "rgba(255,255,255,0.6)", btnActive: "bg-white text-black"
       }
     };
 
-    // 모든 브라우저 호환 둥근 사각형 패스 헬퍼
+    // 캔버스 둥근 사각형 경로 헬퍼
     function drawRoundRectPath(ctx, x, y, w, h, r) {
       const radius = Math.min(r, w / 2, h / 2);
       ctx.beginPath();
@@ -1705,43 +1743,72 @@
       ctx.closePath();
     }
 
+    // QR 포스터 테마 선택 버튼 스타일 갱신
     function updateQrThemeButtons() {
       qrThemePicker.querySelectorAll(".qr-theme-btn").forEach(btn => {
         const key = btn.dataset.qrTheme;
         const active = key === currentQrTheme;
-        const activeCls = (QR_POSTER_THEMES[key] || QR_POSTER_THEMES.yellow).btnActive;
+        const activeCls = (QR_POSTER_THEMES[key] && QR_POSTER_THEMES[key].btnActive) || "bg-[#FFEE00] text-black";
         btn.className = active
-          ? `qr-theme-btn py-1.5 rounded-lg text-xs font-black transition-all ${activeCls}`
-          : "qr-theme-btn py-1.5 rounded-lg text-xs font-bold text-white/60 hover:text-white transition-all";
+          ? `qr-theme-btn py-1.5 rounded-lg text-xs font-black ${activeCls} transition-all`
+          : "qr-theme-btn py-1.5 rounded-lg text-xs font-bold text-white/65 hover:text-white transition-all";
       });
+    }
+
+    // 1차(qrcode-generator) → 2차(qrcodejs) 순으로 안정적인 QR 매트릭스 생성
+    function buildQrMatrix(text, preferHighEc) {
+      // 1차: qrcode-generator (공개 표준 API, URL 길이 제한 오류 없음)
+      if (typeof window.qrcode === "function") {
+        const levels = preferHighEc ? ["H", "M", "L"] : ["M", "L"];
+        for (const lv of levels) {
+          try {
+            const qr = window.qrcode(0, lv);
+            qr.addData(text);
+            qr.make();
+            return {
+              count: qr.getModuleCount(),
+              isDark: (r, c) => qr.isDark(r, c),
+              highEc: lv === "H"
+            };
+          } catch (e) {
+            console.warn("qrcode-generator retry:", lv, e);
+          }
+        }
+      }
+
+      // 2차: qrcodejs 폴백
+      if (typeof window.QRCode !== "undefined") {
+        const levels = preferHighEc
+          ? [window.QRCode.CorrectLevel.H, window.QRCode.CorrectLevel.M, window.QRCode.CorrectLevel.L]
+          : [window.QRCode.CorrectLevel.M, window.QRCode.CorrectLevel.L];
+        for (const lv of levels) {
+          try {
+            const scratch = document.createElement("div");
+            const inst = new window.QRCode(scratch, { text, width: 256, height: 256, correctLevel: lv });
+            if (inst && inst._oQRCode && typeof inst._oQRCode.getModuleCount === "function") {
+              const model = inst._oQRCode;
+              return {
+                count: model.getModuleCount(),
+                isDark: (r, c) => model.isDark(r, c),
+                highEc: lv === window.QRCode.CorrectLevel.H
+              };
+            }
+          } catch (e) {
+            console.warn("qrcodejs retry:", e);
+          }
+        }
+      }
+
+      return null;
     }
 
     function renderQr(url) {
       qrBox.innerHTML = "";
-      if (typeof QRCode === "undefined") {
-        qrBox.textContent = "QR 라이브러리 로드 실패";
-        return;
-      }
-
       const theme = QR_POSTER_THEMES[currentQrTheme] || QR_POSTER_THEMES.yellow;
       const safeUrl = String(url || "").trim() || window.location.href;
-      // URL이 짧을 때는 30% 복원력(H)을 써서 중앙 로고 엠블럼을 안전하게 삽입
-      const useCenterBadge = safeUrl.length <= 120;
-      const level = useCenterBadge ? QRCode.CorrectLevel.H : QRCode.CorrectLevel.M;
-
-      let qrModel = null;
-      const scratch = document.createElement("div");
-      try {
-        const qrInstance = new QRCode(scratch, {
-          text: safeUrl,
-          width: 256,
-          height: 256,
-          correctLevel: level
-        });
-        qrModel = qrInstance && qrInstance._oQRCode ? qrInstance._oQRCode : null;
-      } catch (err) {
-        console.error(err);
-      }
+      const preferHighEc = safeUrl.length <= 120;
+      const matrix = buildQrMatrix(safeUrl, preferHighEc);
+      const useCenterBadge = Boolean(matrix && matrix.highEc && preferHighEc);
 
       // 고해상도 포스터 캔버스 (720 x 880)
       const W = 720;
@@ -1796,8 +1863,8 @@
       const qrY = boxY + quiet;
       const qrSize = boxSize - quiet * 2; // 524px
 
-      if (qrModel && typeof qrModel.getModuleCount === "function") {
-        const count = qrModel.getModuleCount();
+      if (matrix) {
+        const count = matrix.count;
         const cell = qrSize / count;
         const center = (count - 1) / 2;
         const cutoutHalf = useCenterBadge ? count * 0.125 : 0;
@@ -1818,7 +1885,7 @@
 
         for (let r = 0; r < count; r++) {
           for (let c = 0; c < count; c++) {
-            if (!qrModel.isDark(r, c)) continue;
+            if (!matrix.isDark(r, c)) continue;
             if (isFinderZone(r, c) || isCenterCutout(r, c)) continue;
             drawRoundRectPath(
               ctx,
@@ -1855,7 +1922,7 @@
         drawFinderEye(0, count - 7);
         drawFinderEye(count - 7, 0);
 
-        // 3-3) 중앙 KISE 엠블럼 배지
+        // 3-3) 중앙 K 엠블럼 배지
         if (useCenterBadge) {
           const outerBadge = qrSize * 0.235;
           const innerBadge = qrSize * 0.185;
@@ -1877,9 +1944,11 @@
           ctx.fillText(NAV_BRAND.slice(0, 1), cx, cy + 3);
         }
       } else {
-        // 예비 폴백: 내부 QR 캔버스 그대로 배치
-        const fallbackCanvas = scratch.querySelector("canvas");
-        if (fallbackCanvas) ctx.drawImage(fallbackCanvas, qrX, qrY, qrSize, qrSize);
+        // 3차 최후 폴백: 외부 QR 이미지 서버로 캔버스에 그리기
+        const fallbackImg = new Image();
+        fallbackImg.crossOrigin = "anonymous";
+        fallbackImg.onload = () => { ctx.drawImage(fallbackImg, qrX, qrY, qrSize, qrSize); };
+        fallbackImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=500x500&margin=0&data=${encodeURIComponent(safeUrl)}`;
       }
 
       // 4) 하단 스캔 안내 문구 & 도메인 주소
