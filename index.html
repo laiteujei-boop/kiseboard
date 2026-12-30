@@ -3,18 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>KISEBOARD — 우리들의 생각과 결과물을 공유해보자</title>
+  <title>KISEBOARD — 기관별 멀티미디어 보드 &amp; 통합 관리 센터</title>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- 안정적인 QR 매트릭스 생성 라이브러리 (1차: qrcode-generator, 2차 예비: qrcodejs) -->
-  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <!-- Inter & Noto Sans KR 웹 폰트 -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
   <script>
-    // 블랙 캔버스 + 비비드 네온 컬러 블록(마젠타/오렌지/옐로우/화이트/라임/시안) 디자인 토큰
     tailwind.config = {
       theme: {
         extend: {
@@ -42,178 +41,396 @@
   <div id="demoBanner" class="hidden bg-[#111113] border-b border-white/10 text-white/85 text-xs sm:text-sm font-medium text-center px-4 py-2.5">
     <span class="inline-flex items-center gap-2 flex-wrap justify-center">
       <span class="px-2 py-0.5 rounded bg-[#FF3B00] text-black text-[11px] font-black tracking-wide">PREVIEW</span>
-      <span>미리보기 모드입니다. 코드 상단의 <code class="px-1.5 py-0.5 rounded bg-white/10 font-mono text-xs text-[#FFEE00]">API_URL</code>에 Apps Script 주소를 넣으면 구글 시트·드라이브와 실시간 연동됩니다.</span>
+      <span>미리보기 모드입니다. 기관 보드 생성·입장·QR·글 업로드를 바로 체험할 수 있으며, 상단 <strong class="text-[#FFEE00]">[연동 확인]</strong> 또는 코드의 <code class="px-1.5 py-0.5 rounded bg-white/10 font-mono text-xs text-[#FFEE00]">API_URL</code>에 Apps Script 주소를 넣으면 구글 시트와 연동됩니다.</span>
     </span>
   </div>
 
-  <!-- 블랙 캔버스 미니멀 상단 내비게이션 -->
-  <header class="sticky top-0 z-40 bg-black/85 backdrop-blur-xl border-b border-white/15">
-    <div class="max-w-[1280px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-      <!-- 좌측 브랜드 로고 & 빠른 카테고리 내비 -->
-      <div class="flex items-center gap-6 min-w-0">
-        <a href="#" id="logoResetBtn" class="flex items-center gap-2.5 flex-shrink-0 group">
+  <!-- 공통 상단 내비게이션 -->
+  <header class="sticky top-0 z-40 bg-black/90 backdrop-blur-xl border-b border-white/15">
+    <div class="max-w-[1300px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <!-- 좌측 브랜드 로고 + 현재 기관 표시 -->
+      <div class="flex items-center gap-3 sm:gap-4 min-w-0">
+        <button id="brandHomeBtn" type="button" class="flex items-center gap-2.5 flex-shrink-0 group text-left">
           <span class="w-3 h-3 rounded-sm bg-[#FF3B00] rotate-12 group-hover:rotate-45 transition-transform"></span>
           <span id="navBrandText" class="text-base sm:text-lg font-black tracking-tight text-white">KISEBOARD</span>
-        </a>
+        </button>
 
-        <!-- 데스크톱 상단 카테고리 탭 -->
-        <nav id="topNavCategories" class="hidden lg:flex items-center gap-1 text-sm font-bold text-white/60"></nav>
+        <!-- 개별 기관 보드 진입 시 기관명 배지 & 통합 관리 복귀 버튼 -->
+        <div id="boardContextBar" class="hidden items-center gap-2 min-w-0">
+          <span class="text-white/25 font-mono">/</span>
+          <span id="navOrgBadge" class="px-2.5 py-1 rounded-md bg-white/10 border border-white/15 text-xs font-extrabold text-[#FFEE00] truncate max-w-[140px] sm:max-w-[240px]"></span>
+        </div>
+
+        <!-- 통합 관리 허브 표시 -->
+        <div id="hubContextBar" class="hidden sm:flex items-center gap-2">
+          <span class="px-2.5 py-0.5 rounded bg-[#FFEE00] text-black font-mono text-[11px] font-black">ADMIN HUB</span>
+        </div>
       </div>
 
-      <!-- 우측 액션 바 -->
-      <div class="flex items-center gap-2">
-        <button id="refreshBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-white/20 bg-white/5 hover:bg-white/15 text-xs sm:text-sm font-bold text-white transition-all active:scale-95" title="새로고침">
+      <!-- 우측 액션 바 (허브/보드 상태에 따라 자동 전환) -->
+      <div class="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
+        <button id="diagOpenBtn" type="button" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg border border-white/20 bg-white/5 hover:bg-white/15 text-xs font-bold text-white transition-all active:scale-95" title="구글 시트 연동 진단">
+          <span id="diagStatusDot" class="w-2 h-2 rounded-full bg-[#FFEE00]"></span>
+          <span id="diagStatusText" class="hidden md:inline">미리보기</span>
+        </button>
+
+        <button id="refreshBtn" type="button" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg border border-white/20 bg-white/5 hover:bg-white/15 text-xs sm:text-sm font-bold text-white transition-all active:scale-95" title="새로고침">
           <svg class="w-3.5 h-3.5 text-white/75" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
           </svg>
           <span class="hidden sm:inline">새로고침</span>
         </button>
 
-        <button id="openPresentBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-white/20 bg-white/5 hover:border-[#FF00E5] hover:bg-[#FF00E5] hover:text-black text-xs sm:text-sm font-extrabold text-white transition-all active:scale-95">
-          <span class="w-2 h-2 rounded-full bg-[#FF00E5]"></span>
-          <span>발표 모드</span>
-        </button>
+        <!-- 허브 전용 버튼들 -->
+        <div id="hubHeaderActions" class="flex items-center gap-1.5 sm:gap-2">
+          <button id="adminAuthBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-white/20 bg-white/5 hover:bg-white/15 text-xs sm:text-sm font-bold text-white transition-all active:scale-95">
+            <span id="adminAuthIcon">🔒</span>
+            <span id="adminAuthLabel" class="hidden sm:inline">관리자 인증</span>
+          </button>
+          <button id="openCreateBoardBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-lg bg-[#FFEE00] hover:bg-[#fff44d] text-black text-xs sm:text-sm font-black transition-all active:scale-95">
+            <span>+ 새 기관 보드</span>
+          </button>
+        </div>
 
-        <button id="qrOpenBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-[#FFEE00] text-black text-xs sm:text-sm font-extrabold transition-all active:scale-95">
-          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
-          </svg>
-          <span>QR 공유</span>
-        </button>
-
-        <button id="headerWriteBtn" type="button" class="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#FF3B00] hover:bg-[#ff521f] text-black text-sm font-black transition-all active:scale-95">
-          <span>+ 글 올리기</span>
-        </button>
+        <!-- 개별 기관 보드 전용 버튼들 -->
+        <div id="boardHeaderActions" class="hidden items-center gap-1.5 sm:gap-2">
+          <button id="backToHubBtn" type="button" class="inline-flex items-center gap-1 px-2.5 sm:px-3 py-2 rounded-lg border border-white/20 bg-white/5 hover:bg-white/15 text-xs font-bold text-white/85 transition-all active:scale-95" title="통합 관리 센터로 이동">
+            <span>← 통합 관리</span>
+          </button>
+          <button id="openPresentBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-white/20 bg-white/5 hover:border-[#FF00E5] hover:bg-[#FF00E5] hover:text-black text-xs sm:text-sm font-extrabold text-white transition-all active:scale-95">
+            <span class="w-2 h-2 rounded-full bg-[#FF00E5]"></span>
+            <span class="hidden sm:inline">발표 모드</span>
+          </button>
+          <button id="qrOpenBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white hover:bg-[#FFEE00] text-black text-xs sm:text-sm font-extrabold transition-all active:scale-95">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
+            </svg>
+            <span>QR</span>
+          </button>
+          <button id="headerWriteBtn" type="button" class="hidden md:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#FF3B00] hover:bg-[#ff521f] text-black text-sm font-black transition-all active:scale-95">
+            <span>+ 글 올리기</span>
+          </button>
+        </div>
       </div>
     </div>
   </header>
 
-  <!-- 새 글 알림 배너 (재생 끊김 방지용) -->
-  <div id="newPostsBar" class="hidden sticky top-20 z-30 flex justify-center px-4 mt-3 pointer-events-none">
-    <button id="applyNewPostsBtn" type="button" class="pointer-events-auto inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#FFEE00] text-black text-xs sm:text-sm font-black shadow-xl shadow-[#FFEE00]/20 hover:scale-105 transition-all active:scale-95">
-      <span class="w-2 h-2 rounded-full bg-[#FF3B00] animate-ping"></span>
-      <span id="applyNewPostsLabel">새 카드가 올라왔습니다 · 눌러서 보기</span>
-    </button>
-  </div>
+  <!-- ====================================================================== -->
+  <!-- VIEW 1: 기관별 보드 통합 관리 센터 (HUB VIEW)                          -->
+  <!-- ====================================================================== -->
+  <div id="hubView">
+    <!-- 허브 히어로 + 전체 기관 종합 지표 -->
+    <section class="bg-black border-b border-white/15">
+      <div class="max-w-[1300px] mx-auto px-4 sm:px-6 py-10 sm:py-12">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
+          <div class="lg:col-span-6 space-y-3.5">
+            <div class="font-mono text-xs tracking-[0.22em] text-white/50 uppercase">[ MULTI-ORGANIZATION CONTROL CENTER ]</div>
+            <h1 class="text-3xl sm:text-5xl font-black tracking-[-0.04em] leading-[1.12] text-white">
+              기관별 보드 <span class="inline-block px-2.5 py-0.5 rounded-lg bg-[#FF00E5] text-black -rotate-1">통합 관리</span> 센터
+            </h1>
+            <p class="text-sm sm:text-base text-white/65 leading-relaxed max-w-xl">
+              기관·학교·워크숍마다 독립된 URL과 전용 QR 코드를 생성해 배포하고, 모든 보드의 게시물·미디어·접수 마감 상태를 한 화면에서 관리하세요.
+            </p>
+          </div>
 
-  <!-- 볼드 블랙 히어로 + 네온 수치 요약 -->
-  <section class="bg-black border-b border-white/15">
-    <div class="max-w-[1280px] mx-auto px-4 sm:px-6 py-10 sm:py-14">
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
-        <!-- 좌측 임팩트 타이포그래피 히어로 -->
-        <div class="lg:col-span-7 space-y-4">
-          <div class="font-mono text-xs tracking-[0.22em] text-white/50 uppercase">[ LIVE ARCHIVE ]</div>
-          <h1 id="boardTitleText" class="text-3xl sm:text-5xl lg:text-[52px] font-black tracking-[-0.04em] leading-[1.12] text-white">
-            우리들의 생각과 <span class="inline-block px-2.5 py-0.5 rounded-lg bg-[#FF3B00] text-black -rotate-1">결과물</span>을<br class="hidden sm:inline" /> 공유해보자
-          </h1>
-          <p id="boardSubtitleText" class="text-sm sm:text-base text-white/65 leading-relaxed max-w-xl">
-            사진, 영상, 음악, 문서, 링크를 QR 스캔 한 번으로 바로 올리고 서로의 카드에 댓글로 피드백을 남겨 보세요.
-          </p>
-        </div>
-
-        <!-- 우측 비비드 컬러 포인트 통계 블록 -->
-        <div class="lg:col-span-5">
-          <div class="grid grid-cols-3 gap-3">
-            <div class="rounded-2xl bg-[#111113] border border-[#FF00E5]/50 p-4 flex flex-col justify-between">
-              <span class="font-mono text-[11px] font-bold text-[#FF00E5]">01 CARDS</span>
-              <div class="mt-3 flex items-baseline gap-1">
-                <span id="statTotalPosts" class="font-mono text-2xl sm:text-3xl font-black text-white">0</span>
-                <span class="text-xs font-bold text-white/50">개</span>
+          <!-- 종합 KPI 4종 -->
+          <div class="lg:col-span-6 grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="rounded-2xl bg-[#111113] border border-[#FF00E5]/55 p-4">
+              <span class="font-mono text-[10px] font-bold text-[#FF00E5]">01 ORGS</span>
+              <div class="mt-2.5 flex items-baseline gap-1">
+                <span id="hubStatBoards" class="font-mono text-2xl sm:text-3xl font-black text-white">0</span>
+                <span class="text-xs font-bold text-white/45">기관</span>
               </div>
+              <div id="hubStatOpenSub" class="text-[11px] font-mono text-white/45 mt-1">진행중 0</div>
             </div>
-            <div class="rounded-2xl bg-[#111113] border border-[#FF3B00]/55 p-4 flex flex-col justify-between">
-              <span class="font-mono text-[11px] font-bold text-[#FF3B00]">02 MEDIA</span>
-              <div class="mt-3 flex items-baseline gap-1">
-                <span id="statMediaCount" class="font-mono text-2xl sm:text-3xl font-black text-white">0</span>
-                <span class="text-xs font-bold text-white/50">건</span>
+            <div class="rounded-2xl bg-[#111113] border border-[#FF3B00]/55 p-4">
+              <span class="font-mono text-[10px] font-bold text-[#FF3B00]">02 CARDS</span>
+              <div class="mt-2.5 flex items-baseline gap-1">
+                <span id="hubStatPosts" class="font-mono text-2xl sm:text-3xl font-black text-white">0</span>
+                <span class="text-xs font-bold text-white/45">개</span>
               </div>
+              <div class="text-[11px] font-mono text-white/45 mt-1">전체 등록</div>
             </div>
-            <div class="rounded-2xl bg-[#111113] border border-[#FFEE00]/55 p-4 flex flex-col justify-between">
-              <span class="font-mono text-[11px] font-bold text-[#FFEE00]">03 NOTES</span>
-              <div class="mt-3 flex items-baseline gap-1">
-                <span id="statCommentCount" class="font-mono text-2xl sm:text-3xl font-black text-white">0</span>
-                <span class="text-xs font-bold text-white/50">개</span>
+            <div class="rounded-2xl bg-[#111113] border border-[#FFEE00]/55 p-4">
+              <span class="font-mono text-[10px] font-bold text-[#FFEE00]">03 MEDIA</span>
+              <div class="mt-2.5 flex items-baseline gap-1">
+                <span id="hubStatMedia" class="font-mono text-2xl sm:text-3xl font-black text-white">0</span>
+                <span class="text-xs font-bold text-white/45">건</span>
               </div>
+              <div class="text-[11px] font-mono text-white/45 mt-1">드라이브 연동</div>
+            </div>
+            <div class="rounded-2xl bg-[#111113] border border-[#C6FF00]/55 p-4">
+              <span class="font-mono text-[10px] font-bold text-[#C6FF00]">04 NOTES</span>
+              <div class="mt-2.5 flex items-baseline gap-1">
+                <span id="hubStatComments" class="font-mono text-2xl sm:text-3xl font-black text-white">0</span>
+                <span class="text-xs font-bold text-white/45">개</span>
+              </div>
+              <div class="text-[11px] font-mono text-white/45 mt-1">누적 댓글</div>
             </div>
           </div>
         </div>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <!-- 필터 · 검색 · 보기 전환 컨트롤 바 -->
-  <section class="max-w-[1280px] mx-auto px-4 sm:px-6 pt-7 pb-5">
-    <div class="rounded-2xl bg-[#0E0E10] border border-white/15 p-4 sm:p-5 space-y-4">
-      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <!-- 카테고리 필터 칩 -->
-        <div id="categoryChips" class="flex flex-wrap items-center gap-2"></div>
+    <!-- 허브 탭 & 검색 바 -->
+    <section class="max-w-[1300px] mx-auto px-4 sm:px-6 pt-7 pb-5">
+      <div class="rounded-2xl bg-[#0E0E10] border border-white/15 p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <!-- 탭 전환: 기관 보드 관리 vs 전체 게시물 통합 모니터링 -->
+        <div class="flex items-center gap-2 flex-wrap">
+          <button id="hubTabBoardsBtn" type="button" class="px-4 py-2 rounded-lg bg-[#FFEE00] text-black text-xs sm:text-sm font-black transition-all">
+            기관별 보드 목록
+          </button>
+          <button id="hubTabMonitorBtn" type="button" class="px-4 py-2 rounded-lg bg-black border border-white/15 text-white/70 hover:text-white text-xs sm:text-sm font-bold transition-all">
+            전체 게시물 모니터링
+          </button>
+          <button id="exportCsvBtn" type="button" class="px-3.5 py-2 rounded-lg bg-black border border-white/20 hover:border-[#C6FF00] hover:text-[#C6FF00] text-white/80 text-xs font-bold transition-all">
+            ↓ 엑셀(CSV) 내보내기
+          </button>
+        </div>
 
-        <!-- 검색 + 레이아웃 전환 -->
+        <!-- 검색 & 상태 필터 -->
         <div class="flex items-center gap-2 w-full md:w-auto">
+          <select id="hubStatusFilter" class="px-3 py-2 rounded-lg bg-black border border-white/20 text-xs font-bold text-white outline-none focus:border-[#FFEE00]">
+            <option value="all">전체 상태</option>
+            <option value="open">진행중만</option>
+            <option value="locked">마감됨만</option>
+          </select>
           <div class="relative flex-1 md:w-64">
             <svg class="w-4 h-4 text-white/45 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
             </svg>
-            <input id="searchInput" type="text" placeholder="작성자, 제목, 파일명 검색..." class="w-full pl-10 pr-4 py-2 rounded-lg bg-black border border-white/20 focus:border-[#FFEE00] text-sm text-white placeholder-white/40 outline-none transition-all" />
+            <input id="hubSearchInput" type="text" placeholder="기관명, 보드 코드, 메모 검색..." class="w-full pl-10 pr-4 py-2 rounded-lg bg-black border border-white/20 focus:border-[#FFEE00] text-sm text-white placeholder-white/40 outline-none transition-all" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 허브 탭 1: 기관별 보드 카드 그리드 -->
+    <main id="hubBoardsPanel" class="max-w-[1300px] mx-auto px-4 sm:px-6">
+      <div id="hubBoardsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+      <div id="hubBoardsEmpty" class="hidden rounded-2xl bg-[#0E0E10] border border-dashed border-white/25 text-center py-20 px-6">
+        <div class="w-14 h-14 mx-auto rounded-xl bg-[#FFEE00] text-black flex items-center justify-center font-black text-2xl mb-4">+</div>
+        <h3 class="text-lg font-black text-white">조건에 맞는 기관 보드가 없습니다</h3>
+        <p class="text-sm text-white/60 mt-1.5">우측 상단 [+ 새 기관 보드] 버튼으로 첫 기관 보드를 만들어 보세요.</p>
+      </div>
+    </main>
+
+    <!-- 허브 탭 2: 전체 기관 게시물 통합 모니터링 -->
+    <main id="hubMonitorPanel" class="hidden max-w-[1300px] mx-auto px-4 sm:px-6">
+      <div class="rounded-2xl bg-[#0E0E10] border border-white/15 overflow-hidden">
+        <div class="px-5 py-4 border-b border-white/10 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm sm:text-base font-black text-white">전체 기관 최근 게시물 모니터링</h2>
+            <p class="text-xs text-white/50 mt-0.5">모든 기관 보드에 올라온 글·미디어를 한눈에 확인하고 바로 이동하거나 삭제할 수 있습니다.</p>
+          </div>
+          <select id="monitorOrgFilter" class="px-3 py-1.5 rounded-lg bg-black border border-white/20 text-xs font-bold text-white outline-none focus:border-[#FFEE00]">
+            <option value="all">모든 기관 보기</option>
+          </select>
+        </div>
+        <div id="hubMonitorList" class="divide-y divide-white/10"></div>
+      </div>
+    </main>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- VIEW 2: 개별 기관 멀티미디어 보드 (?board=기관코드)                    -->
+  <!-- ====================================================================== -->
+  <div id="boardView" class="hidden">
+    <!-- 마감 잠금 안내 배너 -->
+    <div id="boardLockedBanner" class="hidden bg-[#FF3B00] text-black text-xs sm:text-sm font-black text-center px-4 py-2.5">
+      🔒 이 기관 보드는 현재 업로드가 마감되었습니다. 기존 카드 열람과 발표 모드만 이용 가능합니다.
+    </div>
+
+    <!-- 새 글 알림 배너 (재생 끊김 방지용) -->
+    <div id="newPostsBar" class="hidden sticky top-20 z-30 flex justify-center px-4 mt-3 pointer-events-none">
+      <button id="applyNewPostsBtn" type="button" class="pointer-events-auto inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#FFEE00] text-black text-xs sm:text-sm font-black shadow-xl shadow-[#FFEE00]/20 hover:scale-105 transition-all active:scale-95">
+        <span class="w-2 h-2 rounded-full bg-[#FF3B00] animate-ping"></span>
+        <span id="applyNewPostsLabel">새 카드가 올라왔습니다 · 눌러서 보기</span>
+      </button>
+    </div>
+
+    <!-- 기관 전용 볼드 블랙 히어로 -->
+    <section class="bg-black border-b border-white/15">
+      <div class="max-w-[1300px] mx-auto px-4 sm:px-6 py-9 sm:py-12">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
+          <div class="lg:col-span-7 space-y-3.5">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span id="boardHeroOrgPill" class="px-3 py-1 rounded-md bg-[#FF3B00] text-black font-black text-xs tracking-tight">기관명</span>
+              <span id="boardHeroCodeText" class="font-mono text-xs text-white/45">?board=default</span>
+            </div>
+            <h1 id="boardTitleText" class="text-3xl sm:text-5xl font-black tracking-[-0.04em] leading-[1.14] text-white">
+              우리들의 생각과 결과물을 공유해보자
+            </h1>
+            <p id="boardSubtitleText" class="text-sm sm:text-base text-white/65 leading-relaxed max-w-xl"></p>
           </div>
 
-          <button id="layoutToggleBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-white/20 bg-black hover:bg-white hover:text-black text-xs font-extrabold text-white flex-shrink-0 transition-all" title="보기 방식 전환">
-            <span id="layoutToggleText">담벼락</span>
-          </button>
+          <!-- 해당 기관 보드 통계 블록 -->
+          <div class="lg:col-span-5">
+            <div class="grid grid-cols-3 gap-3">
+              <div class="rounded-2xl bg-[#111113] border border-[#FF00E5]/50 p-4 flex flex-col justify-between">
+                <span class="font-mono text-[11px] font-bold text-[#FF00E5]">01 CARDS</span>
+                <div class="mt-3 flex items-baseline gap-1">
+                  <span id="statTotalPosts" class="font-mono text-2xl sm:text-3xl font-black text-white">0</span>
+                  <span class="text-xs font-bold text-white/50">개</span>
+                </div>
+              </div>
+              <div class="rounded-2xl bg-[#111113] border border-[#FF3B00]/55 p-4 flex flex-col justify-between">
+                <span class="font-mono text-[11px] font-bold text-[#FF3B00]">02 MEDIA</span>
+                <div class="mt-3 flex items-baseline gap-1">
+                  <span id="statMediaCount" class="font-mono text-2xl sm:text-3xl font-black text-white">0</span>
+                  <span class="text-xs font-bold text-white/50">건</span>
+                </div>
+              </div>
+              <div class="rounded-2xl bg-[#111113] border border-[#FFEE00]/55 p-4 flex flex-col justify-between">
+                <span class="font-mono text-[11px] font-bold text-[#FFEE00]">03 NOTES</span>
+                <div class="mt-3 flex items-baseline gap-1">
+                  <span id="statCommentCount" class="font-mono text-2xl sm:text-3xl font-black text-white">0</span>
+                  <span class="text-xs font-bold text-white/50">개</span>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
+    </section>
 
-      <!-- 미디어 유형 필터 & 결과 카운트 -->
-      <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-white/10">
-        <div id="mediaFilterChips" class="flex flex-wrap items-center gap-1.5">
-          <button type="button" data-media="all" class="media-chip px-3 py-1.5 rounded-lg text-xs font-bold transition-all">전체 유형</button>
-          <button type="button" data-media="image" class="media-chip px-3 py-1.5 rounded-lg text-xs font-bold transition-all">이미지</button>
-          <button type="button" data-media="video" class="media-chip px-3 py-1.5 rounded-lg text-xs font-bold transition-all">영상</button>
-          <button type="button" data-media="audio" class="media-chip px-3 py-1.5 rounded-lg text-xs font-bold transition-all">음악·오디오</button>
-          <button type="button" data-media="file" class="media-chip px-3 py-1.5 rounded-lg text-xs font-bold transition-all">문서·파일</button>
-          <button type="button" data-media="link" class="media-chip px-3 py-1.5 rounded-lg text-xs font-bold transition-all">링크</button>
+    <!-- 보드 필터 · 검색 · 보기 전환 컨트롤 바 -->
+    <section class="max-w-[1300px] mx-auto px-4 sm:px-6 pt-7 pb-5">
+      <div class="rounded-2xl bg-[#0E0E10] border border-white/15 p-4 sm:p-5 space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div id="categoryChips" class="flex flex-wrap items-center gap-2"></div>
+
+          <div class="flex items-center gap-2 w-full md:w-auto">
+            <div class="relative flex-1 md:w-64">
+              <svg class="w-4 h-4 text-white/45 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+              <input id="searchInput" type="text" placeholder="작성자, 제목, 파일명 검색..." class="w-full pl-10 pr-4 py-2 rounded-lg bg-black border border-white/20 focus:border-[#FFEE00] text-sm text-white placeholder-white/40 outline-none transition-all" />
+            </div>
+
+            <button id="layoutToggleBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-white/20 bg-black hover:bg-white hover:text-black text-xs font-extrabold text-white flex-shrink-0 transition-all" title="보기 방식 전환">
+              <span id="layoutToggleText">담벼락</span>
+            </button>
+          </div>
         </div>
-        <div class="font-mono text-xs font-bold text-white/50">
-          SHOWING <span id="postCount" class="text-[#FFEE00] ml-1">0</span>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-white/10">
+          <div id="mediaFilterChips" class="flex flex-wrap items-center gap-1.5">
+            <button type="button" data-media="all" class="media-chip px-3 py-1.5 rounded-lg text-xs font-bold transition-all">전체 유형</button>
+            <button type="button" data-media="image" class="media-chip px-3 py-1.5 rounded-lg text-xs font-bold transition-all">이미지</button>
+            <button type="button" data-media="video" class="media-chip px-3 py-1.5 rounded-lg text-xs font-bold transition-all">영상</button>
+            <button type="button" data-media="audio" class="media-chip px-3 py-1.5 rounded-lg text-xs font-bold transition-all">음악·오디오</button>
+            <button type="button" data-media="file" class="media-chip px-3 py-1.5 rounded-lg text-xs font-bold transition-all">문서·파일</button>
+            <button type="button" data-media="link" class="media-chip px-3 py-1.5 rounded-lg text-xs font-bold transition-all">링크</button>
+          </div>
+          <div class="font-mono text-xs font-bold text-white/50">
+            SHOWING <span id="postCount" class="text-[#FFEE00] ml-1">0</span>
+          </div>
         </div>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <!-- 메인 비비드 컬러 블록 보드 -->
-  <main class="max-w-[1280px] mx-auto px-4 sm:px-6 pt-2">
-    <div id="board" class="columns-1 sm:columns-2 lg:columns-3 gap-5"></div>
+    <!-- 메인 비비드 컬러 블록 보드 -->
+    <main class="max-w-[1300px] mx-auto px-4 sm:px-6 pt-2">
+      <div id="board" class="columns-1 sm:columns-2 lg:columns-3 gap-5"></div>
 
-    <!-- 빈 상태 안내 -->
-    <div id="emptyState" class="hidden rounded-2xl bg-[#0E0E10] border border-dashed border-white/25 text-center py-20 px-6 mt-2">
-      <div class="w-14 h-14 mx-auto rounded-xl bg-[#FFEE00] text-black flex items-center justify-center font-black text-2xl mb-4">
-        +
+      <div id="emptyState" class="hidden rounded-2xl bg-[#0E0E10] border border-dashed border-white/25 text-center py-20 px-6 mt-2">
+        <div class="w-14 h-14 mx-auto rounded-xl bg-[#FFEE00] text-black flex items-center justify-center font-black text-2xl mb-4">+</div>
+        <h3 class="text-lg font-black text-white">이 보드에 아직 등록된 카드가 없어요</h3>
+        <p class="text-sm text-white/60 mt-1.5">오른쪽 아래 [+ 글 올리기] 버튼을 눌러 첫 번째 자료나 생각을 남겨 보세요.</p>
       </div>
-      <h3 class="text-lg font-black text-white">아직 등록된 카드가 없어요</h3>
-      <p class="text-sm text-white/60 mt-1.5">오른쪽 아래 [+ 글 올리기] 버튼을 눌러 첫 번째 자료나 생각을 남겨 보세요.</p>
-    </div>
-  </main>
+    </main>
+
+    <!-- 우측 하단 플로팅 작성 버튼 (개별 보드 전용) -->
+    <button id="openWriteBtn" type="button" class="fixed right-5 bottom-5 sm:right-8 sm:bottom-8 z-40 inline-flex items-center gap-2 px-5 py-3.5 sm:px-6 sm:py-4 rounded-xl bg-[#FFEE00] hover:bg-[#fff44d] text-black font-black text-sm sm:text-base shadow-2xl shadow-[#FFEE00]/25 hover:-translate-y-0.5 active:scale-95 transition-all">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.8" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+      </svg>
+      <span>글 올리기</span>
+    </button>
+  </div>
 
   <!-- 하단 심플 푸터 -->
-  <footer class="max-w-[1280px] mx-auto px-4 sm:px-6 mt-16">
+  <footer class="max-w-[1300px] mx-auto px-4 sm:px-6 mt-16">
     <div class="rounded-2xl bg-[#0E0E10] border border-white/15 px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-white/60">
       <div class="flex items-center gap-2 font-bold text-white/80">
         <span class="w-2.5 h-2.5 rounded-sm bg-[#FF00E5]"></span>
-        <span>KISEBOARD · Google Sheets &amp; Drive 실시간 협업 보드</span>
+        <span>KISEBOARD · 기관별 멀티미디어 협업 보드 플랫폼</span>
       </div>
-      <div class="font-mono text-white/40">[ MAX 20MB · NO LOGIN · QR READY ]</div>
+      <div class="font-mono text-white/40">[ MULTI-ORG · MAX 20MB · NO LOGIN · QR READY ]</div>
     </div>
   </footer>
 
-  <!-- 우측 하단 플로팅 작성 버튼 -->
-  <button id="openWriteBtn" type="button" class="fixed right-5 bottom-5 sm:right-8 sm:bottom-8 z-40 inline-flex items-center gap-2 px-5 py-3.5 sm:px-6 sm:py-4 rounded-xl bg-[#FFEE00] hover:bg-[#fff44d] text-black font-black text-sm sm:text-base shadow-2xl shadow-[#FFEE00]/25 hover:-translate-y-0.5 active:scale-95 transition-all">
-    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.8" viewBox="0 0 24 24">
-      <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
-    </svg>
-    <span>글 올리기</span>
-  </button>
+  <!-- ====================================================================== -->
+  <!-- 모달 1: 기관 보드 생성 / 수정 모달                                     -->
+  <!-- ====================================================================== -->
+  <div id="boardFormModal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm items-center justify-center p-4">
+    <div class="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-[22px] bg-[#111113] text-white p-6 sm:p-7 border border-white/20 shadow-2xl">
+      <div class="flex items-center justify-between mb-5">
+        <div>
+          <span id="boardModalBadge" class="inline-block px-2.5 py-0.5 rounded bg-[#FF00E5] text-black font-mono text-[11px] font-black mb-1">NEW ORGANIZATION</span>
+          <h2 id="boardModalTitle" class="text-xl font-black tracking-tight">새 기관 보드 생성</h2>
+        </div>
+        <button id="closeBoardFormBtn" type="button" class="w-9 h-9 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold">✕</button>
+      </div>
 
-  <!-- 발표용 전체화면 (프레젠테이션 모드) -->
+      <form id="boardMetaForm" class="space-y-4">
+        <input type="hidden" id="bfMode" value="create" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="bfOrgName" class="block text-xs font-bold text-white/70 mb-1.5">기관명 (필수)</label>
+            <input id="bfOrgName" type="text" placeholder="예: 안양교육지원청" maxlength="50" required class="w-full px-3.5 py-2.5 rounded-lg border border-white/20 bg-black focus:border-[#FFEE00] text-sm text-white placeholder-white/35 outline-none" />
+          </div>
+          <div>
+            <label for="bfBoardId" class="block text-xs font-bold text-white/70 mb-1.5">보드 코드 (URL 주소용 영문/숫자)</label>
+            <input id="bfBoardId" type="text" placeholder="예: anyang-2026 (비우면 자동 생성)" maxlength="40" class="w-full px-3.5 py-2.5 rounded-lg border border-white/20 bg-black focus:border-[#FFEE00] font-mono text-sm text-white placeholder-white/35 outline-none" />
+          </div>
+        </div>
+
+        <div>
+          <label for="bfTitle" class="block text-xs font-bold text-white/70 mb-1.5">보드 메인 제목</label>
+          <input id="bfTitle" type="text" value="우리들의 생각과 결과물을 공유해보자" maxlength="100" required class="w-full px-3.5 py-2.5 rounded-lg border border-white/20 bg-black focus:border-[#FFEE00] text-sm text-white outline-none" />
+        </div>
+
+        <div>
+          <label for="bfSubtitle" class="block text-xs font-bold text-white/70 mb-1.5">안내 부제목</label>
+          <input id="bfSubtitle" type="text" value="사진, 영상, 음악, 문서, 링크를 QR 스캔 한 번으로 바로 올리고 댓글로 소통해 보세요." maxlength="250" class="w-full px-3.5 py-2.5 rounded-lg border border-white/20 bg-black focus:border-[#FFEE00] text-sm text-white outline-none" />
+        </div>
+
+        <div>
+          <label for="bfCategories" class="block text-xs font-bold text-white/70 mb-1.5">카테고리 목록 (쉼표로 구분)</label>
+          <input id="bfCategories" type="text" value="작품공유, 레퍼런스, 자료실, 한마디" maxlength="200" class="w-full px-3.5 py-2.5 rounded-lg border border-white/20 bg-black focus:border-[#FFEE00] text-sm text-white outline-none" />
+        </div>
+
+        <div>
+          <label for="bfMemo" class="block text-xs font-bold text-white/70 mb-1.5">관리자 메모 (선택 — 담당자·연수 일정 등, 통합 관리 화면에만 표시)</label>
+          <input id="bfMemo" type="text" placeholder="예: 12/30 교원 AI 연수 2반 (김담당)" maxlength="200" class="w-full px-3.5 py-2.5 rounded-lg border border-white/20 bg-black focus:border-[#FFEE00] text-sm text-white placeholder-white/35 outline-none" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-white/70 mb-2">기관 포인트 컬러</label>
+          <div id="bfAccentPalette" class="flex items-center gap-2.5">
+            <button type="button" data-accent="lavender" class="bf-swatch w-8 h-8 rounded-lg bg-[#FF00E5] border-2 border-white ring-2 ring-white/40 scale-110 transition-all" title="핫 마젠타"></button>
+            <button type="button" data-accent="peach" class="bf-swatch w-8 h-8 rounded-lg bg-[#FF3B00] border-2 border-transparent hover:scale-110 transition-all" title="네온 오렌지"></button>
+            <button type="button" data-accent="lemon" class="bf-swatch w-8 h-8 rounded-lg bg-[#FFEE00] border-2 border-transparent hover:scale-110 transition-all" title="일렉트릭 옐로우"></button>
+            <button type="button" data-accent="mint" class="bf-swatch w-8 h-8 rounded-lg bg-[#C6FF00] border-2 border-transparent hover:scale-110 transition-all" title="애시드 라임"></button>
+            <button type="button" data-accent="sky" class="bf-swatch w-8 h-8 rounded-lg bg-[#00E5FF] border-2 border-transparent hover:scale-110 transition-all" title="일렉트릭 시안"></button>
+            <button type="button" data-accent="white" class="bf-swatch w-8 h-8 rounded-lg bg-[#FFFFFF] border-2 border-transparent hover:scale-110 transition-all" title="퓨어 화이트"></button>
+          </div>
+        </div>
+
+        <div id="bfErrorBox" class="hidden rounded-xl border border-[#FF3B00]/60 bg-[#FF3B00]/15 px-3.5 py-2.5 text-xs text-[#ffb8a3]"></div>
+
+        <button id="bfSubmitBtn" type="submit" class="w-full py-3.5 rounded-xl bg-[#FFEE00] hover:bg-[#fff44d] text-black font-black text-sm sm:text-base transition-all">
+          기관 보드 생성하기 ↗
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- 모달 2: 발표용 전체화면 (프레젠테이션 모드)                            -->
+  <!-- ====================================================================== -->
   <div id="presentOverlay" class="hidden fixed inset-0 z-50 bg-black text-white flex-col">
     <div class="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-7 py-3.5 border-b border-white/15 bg-black">
       <div class="flex items-center gap-3">
@@ -250,40 +467,41 @@
     </div>
   </div>
 
-  <!-- 새 카드 작성 모달 (다크 네온 스타일) -->
+  <!-- ====================================================================== -->
+  <!-- 모달 3: 새 카드 작성 모달                                              -->
+  <!-- ====================================================================== -->
   <div id="writeModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm items-center justify-center p-4">
     <div class="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-[22px] bg-[#111113] text-white p-6 sm:p-7 border border-white/20 shadow-2xl">
       <div class="flex items-center justify-between mb-5">
         <div>
-          <span class="inline-block px-2.5 py-0.5 rounded bg-[#FF3B00] text-black font-mono text-[11px] font-black mb-1">NEW CARD</span>
+          <span id="writeModalOrgBadge" class="inline-block px-2.5 py-0.5 rounded bg-[#FF3B00] text-black font-mono text-[11px] font-black mb-1">NEW CARD</span>
           <h2 class="text-xl font-black tracking-tight">새 카드 올리기</h2>
         </div>
-        <button id="closeWriteBtn" type="button" class="w-9 h-9 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center font-bold transition-colors">✕</button>
+        <button id="closeWriteBtn" type="button" class="w-9 h-9 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold">✕</button>
       </div>
 
       <form id="postForm" class="space-y-4">
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label for="authorInput" class="block text-xs font-bold text-white/70 mb-1.5">이름 (닉네임)</label>
-            <input id="authorInput" type="text" placeholder="예: 김하늘" maxlength="30" required class="w-full px-3.5 py-2.5 rounded-lg border border-white/20 bg-black focus:border-[#FFEE00] text-sm text-white placeholder-white/35 outline-none transition-all" />
+            <input id="authorInput" type="text" placeholder="예: 김하늘" maxlength="30" required class="w-full px-3.5 py-2.5 rounded-lg border border-white/20 bg-black focus:border-[#FFEE00] text-sm text-white placeholder-white/35 outline-none" />
           </div>
           <div>
             <label for="categorySelect" class="block text-xs font-bold text-white/70 mb-1.5">카테고리</label>
-            <select id="categorySelect" class="w-full px-3.5 py-2.5 rounded-lg border border-white/20 bg-black focus:border-[#FFEE00] text-sm text-white outline-none transition-all"></select>
+            <select id="categorySelect" class="w-full px-3.5 py-2.5 rounded-lg border border-white/20 bg-black focus:border-[#FFEE00] text-sm text-white outline-none"></select>
           </div>
         </div>
 
         <div>
           <label for="titleInput" class="block text-xs font-bold text-white/70 mb-1.5">제목 (선택)</label>
-          <input id="titleInput" type="text" placeholder="핵심이 드러나는 한 줄 제목" maxlength="80" class="w-full px-3.5 py-2.5 rounded-lg border border-white/20 bg-black focus:border-[#FFEE00] text-sm text-white placeholder-white/35 outline-none transition-all" />
+          <input id="titleInput" type="text" placeholder="핵심이 드러나는 한 줄 제목" maxlength="80" class="w-full px-3.5 py-2.5 rounded-lg border border-white/20 bg-black focus:border-[#FFEE00] text-sm text-white placeholder-white/35 outline-none" />
         </div>
 
         <div>
           <label for="contentInput" class="block text-xs font-bold text-white/70 mb-1.5">내용</label>
-          <textarea id="contentInput" rows="4" placeholder="작품 설명, 참고 메모, 소감을 자유롭게 적어 주세요." maxlength="2000" class="w-full px-3.5 py-2.5 rounded-lg border border-white/20 bg-black focus:border-[#FFEE00] text-sm text-white placeholder-white/35 outline-none resize-y transition-all"></textarea>
+          <textarea id="contentInput" rows="4" placeholder="작품 설명, 참고 메모, 소감을 자유롭게 적어 주세요." maxlength="2000" class="w-full px-3.5 py-2.5 rounded-lg border border-white/20 bg-black focus:border-[#FFEE00] text-sm text-white placeholder-white/35 outline-none resize-y"></textarea>
         </div>
 
-        <!-- 파일 첨부 드롭존 -->
         <div>
           <label class="block text-xs font-bold text-white/70 mb-1.5">미디어 · 파일 첨부 <span class="font-mono text-[#FFEE00] font-bold">(MAX 20MB)</span></label>
           <div id="uploadTrigger" class="rounded-xl border-2 border-dashed border-white/25 hover:border-[#FF00E5] bg-black hover:bg-[#FF00E5]/10 p-5 text-center cursor-pointer transition-all">
@@ -311,10 +529,9 @@
 
         <div>
           <label for="linkInput" class="block text-xs font-bold text-white/70 mb-1.5">링크 첨부 (선택 — 유튜브·쇼츠·대용량 드라이브 영상·웹사이트)</label>
-          <input id="linkInput" type="text" placeholder="https://youtube.com/... 또는 공유 링크" maxlength="500" class="w-full px-3.5 py-2.5 rounded-lg border border-white/20 bg-black focus:border-[#FFEE00] text-sm text-white placeholder-white/35 outline-none transition-all" />
+          <input id="linkInput" type="text" placeholder="https://youtube.com/... 또는 공유 링크" maxlength="500" class="w-full px-3.5 py-2.5 rounded-lg border border-white/20 bg-black focus:border-[#FFEE00] text-sm text-white placeholder-white/35 outline-none" />
         </div>
 
-        <!-- 6종 비비드 카드 컬러 선택 -->
         <div>
           <label class="block text-xs font-bold text-white/70 mb-2">카드 컬러 블록 선택</label>
           <div id="colorPalette" class="flex items-center gap-2.5">
@@ -327,6 +544,8 @@
           </div>
         </div>
 
+        <div id="formErrorBox" class="hidden rounded-xl border border-[#FF3B00]/60 bg-[#FF3B00]/15 px-3.5 py-2.5 text-xs text-[#ffb8a3] leading-relaxed"></div>
+
         <button id="submitBtn" type="submit" class="w-full py-3.5 rounded-xl bg-[#FFEE00] hover:bg-[#fff44d] text-black font-black text-sm sm:text-base disabled:opacity-50 transition-all">
           보드에 등록하기 ↗
         </button>
@@ -334,19 +553,20 @@
     </div>
   </div>
 
-  <!-- QR 공유 모달 -->
+  <!-- ====================================================================== -->
+  <!-- 모달 4: 기관별 맞춤형 스타일리시 QR 포스터 모달                        -->
+  <!-- ====================================================================== -->
   <div id="qrModal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-md items-center justify-center p-4">
     <div class="w-full max-w-md max-h-[94vh] overflow-y-auto rounded-[24px] bg-[#111113] text-white p-5 sm:p-6 border border-white/20 shadow-2xl">
       <div class="flex items-center justify-between mb-3.5">
         <div>
-          <span class="font-mono text-[10px] font-black tracking-widest text-[#FFEE00] uppercase">STYLISH QR POSTER</span>
-          <h2 class="text-lg font-black tracking-tight">QR 코드로 바로 참여</h2>
+          <span id="qrOrgTag" class="font-mono text-[10px] font-black tracking-widest text-[#FFEE00] uppercase">STYLISH QR POSTER</span>
+          <h2 id="qrModalHeading" class="text-lg font-black tracking-tight">기관 전용 QR 코드</h2>
         </div>
         <button id="closeQrBtn" type="button" class="w-9 h-9 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold">✕</button>
       </div>
 
       <div class="flex flex-col items-center text-center space-y-3.5">
-        <!-- 4종 비비드 QR 포스터 테마 선택 -->
         <div id="qrThemePicker" class="w-full grid grid-cols-4 gap-1.5 bg-black p-1.5 rounded-xl border border-white/15">
           <button type="button" data-qr-theme="yellow" class="qr-theme-btn py-1.5 rounded-lg text-xs font-black bg-[#FFEE00] text-black transition-all">옐로우</button>
           <button type="button" data-qr-theme="magenta" class="qr-theme-btn py-1.5 rounded-lg text-xs font-bold text-white/65 hover:text-white transition-all">마젠타</button>
@@ -354,11 +574,10 @@
           <button type="button" data-qr-theme="black" class="qr-theme-btn py-1.5 rounded-lg text-xs font-bold text-white/65 hover:text-white transition-all">블랙</button>
         </div>
 
-        <!-- 고해상도 커스텀 QR 포스터 캔버스 (클릭 시 전체화면 확대) -->
         <div id="qrBox" class="w-full flex justify-center cursor-zoom-in group" title="클릭해서 스크린 전체화면으로 크게 띄우기"></div>
 
         <p id="qrHelpText" class="text-xs text-white/60 leading-relaxed">
-          카드를 클릭하면 빔프로젝터용 전체화면으로 크게 띄울 수 있습니다.
+          QR 포스터를 클릭하면 빔프로젝터용 전체화면으로 크게 띄울 수 있습니다.
         </p>
 
         <div class="w-full flex gap-2">
@@ -374,52 +593,84 @@
     </div>
   </div>
 
-  <!-- 관리자 비밀번호 확인 커스텀 모달 -->
-  <div id="pinModal" class="hidden fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm items-center justify-center p-4">
+  <!-- ====================================================================== -->
+  <!-- 모달 5: 구글 시트 연동 진단 모달                                       -->
+  <!-- ====================================================================== -->
+  <div id="diagModal" class="hidden fixed inset-0 z-[60] bg-black/85 backdrop-blur-md items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-[22px] bg-[#111113] text-white p-6 border border-white/20 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <span class="font-mono text-[10px] font-black tracking-widest text-[#FFEE00]">CONNECTION CHECK</span>
+          <h3 class="text-lg font-black">구글 시트 연동 진단</h3>
+        </div>
+        <button id="closeDiagBtn" type="button" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold text-sm">✕</button>
+      </div>
+
+      <div class="space-y-2">
+        <label for="diagUrlInput" class="block text-xs font-bold text-white/70">Apps Script 웹 앱 URL (<code class="text-[#FFEE00]">/exec</code> 로 끝나야 함)</label>
+        <input id="diagUrlInput" type="text" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3.5 py-2.5 rounded-lg border border-white/20 bg-black font-mono text-xs text-white placeholder-white/35 outline-none focus:border-[#FFEE00]" />
+        <p class="text-[11px] text-white/50 leading-relaxed">
+          여기서 주소를 넣고 테스트하면 이 브라우저에 즉시 연결됩니다. 모든 기관 참여자에게 적용하려면 <code class="text-white/80">index.html</code>의 <code class="text-[#FFEE00]">API_URL</code>에도 같은 주소를 넣어 배포하세요.
+        </p>
+      </div>
+
+      <div id="diagResultBox" class="rounded-xl border border-white/15 bg-black p-3.5 text-xs text-white/75 leading-relaxed whitespace-pre-wrap">
+        [연결 테스트] 버튼을 눌러 구글 시트 응답 상태를 확인해 보세요.
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <button id="diagTestBtn" type="button" class="py-2.5 rounded-lg bg-[#FFEE00] hover:bg-[#fff44d] text-black text-xs sm:text-sm font-black transition-all">연결 테스트</button>
+        <button id="diagResetBtn" type="button" class="py-2.5 rounded-lg border border-white/20 hover:bg-white/10 text-xs sm:text-sm font-bold text-white/80 transition-all">기본값 복원</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- 모달 6: 관리자 비밀번호 확인 커스텀 모달                               -->
+  <!-- ====================================================================== -->
+  <div id="pinModal" class="hidden fixed inset-0 z-[65] bg-black/80 backdrop-blur-sm items-center justify-center p-4">
     <div class="w-full max-w-sm rounded-[22px] bg-[#111113] text-white p-6 border border-white/20 shadow-2xl">
       <div class="flex items-center justify-between mb-2">
-        <h3 id="pinModalTitle" class="text-base font-black">관리자 확인</h3>
+        <h3 id="pinModalTitle" class="text-base font-black">관리자 인증</h3>
         <button id="closePinBtn" type="button" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold text-sm">✕</button>
       </div>
-      <p id="pinModalDesc" class="text-xs sm:text-sm text-white/65 mb-4">삭제하려면 관리자 비밀번호를 입력하세요.</p>
+      <p id="pinModalDesc" class="text-xs sm:text-sm text-white/65 mb-4">계속하려면 관리자 비밀번호를 입력하세요.</p>
       <form id="pinForm" class="space-y-3">
         <input id="pinInput" type="password" placeholder="관리자 비밀번호 입력" required class="w-full px-4 py-2.5 rounded-lg border border-white/20 bg-black focus:border-[#FF3B00] text-sm text-white outline-none" />
         <div class="grid grid-cols-2 gap-2">
           <button id="cancelPinBtn" type="button" class="py-2.5 rounded-lg border border-white/20 hover:bg-white/10 text-sm font-bold text-white/80">취소</button>
-          <button id="confirmPinBtn" type="submit" class="py-2.5 rounded-lg bg-[#FF3B00] hover:bg-[#ff5a26] text-black text-sm font-black">삭제하기</button>
+          <button id="confirmPinBtn" type="submit" class="py-2.5 rounded-lg bg-[#FF3B00] hover:bg-[#ff5a26] text-black text-sm font-black">확인</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- 이미지 확대 라이트박스 -->
-  <div id="lightbox" class="hidden fixed inset-0 z-[70] bg-black/95 backdrop-blur-md items-center justify-center p-4 cursor-zoom-out">
+  <!-- 이미지·QR 전체화면 확대 라이트박스 -->
+  <div id="lightbox" class="hidden fixed inset-0 z-[75] bg-black/95 backdrop-blur-md items-center justify-center p-4 cursor-zoom-out">
     <img id="lightboxImg" alt="확대 이미지" class="max-w-[94vw] max-h-[90vh] rounded-2xl border border-white/15 shadow-2xl object-contain" />
   </div>
 
   <!-- 하단 플로팅 토스트 메시지 -->
-  <div id="toast" class="fixed left-1/2 bottom-24 -translate-x-1/2 translate-y-4 opacity-0 pointer-events-none z-[80] px-5 py-2.5 rounded-lg bg-[#FFEE00] text-black text-xs sm:text-sm font-black shadow-2xl transition-all duration-300 max-w-[90vw] text-center"></div>
+  <div id="toast" class="fixed left-1/2 bottom-24 -translate-x-1/2 translate-y-4 opacity-0 pointer-events-none z-[85] px-5 py-2.5 rounded-lg bg-[#FFEE00] text-black text-xs sm:text-sm font-black shadow-2xl transition-all duration-300 max-w-[90vw] text-center"></div>
 
   <script>
-    // =========================================================
-    // ▼▼▼ 여기만 수정하세요! (기존 Apps Script 웹 앱 URL 그대로 호환) ▼▼▼
+    // =========================================================================
+    // ▼▼▼ 여기만 수정하세요! (Apps Script 배포 후 받은 웹 앱 URL) ▼▼▼
     const NAV_BRAND = "KISEBOARD";
-    const BOARD_TITLE_HTML = '우리들의 생각과 <span class="inline-block px-2.5 py-0.5 rounded-lg bg-[#FF3B00] text-black -rotate-1">결과물</span>을<br class="hidden sm:inline" /> 공유해보자';
-    const BOARD_SUBTITLE = "사진, 영상, 음악, 문서, 링크를 QR 스캔 한 번으로 바로 올리고 서로의 카드에 댓글로 피드백을 남겨 보세요.";
-    const API_URL = "https://script.google.com/macros/s/AKfycbytIGs5P7pEenNjLI73g89m0Zxgr898LxNDOMxYCYMKhr2RzxFH3SolWqB9UfaSaGje/exec"
-    const CATEGORIES = ["작품공유", "레퍼런스", "자료실", "한마디"];
+    const DEFAULT_PUBLIC_URL = "https://kiseboard.vercel.app"; // QR 공유 기본 도메인
+    const API_URL = "https://script.google.com/macros/s/AKfycbyZbSIw4Q5fiA9kRz3vYgGPeml4bUbigT32G01gTRrPoNxeaJ0xkpb46FtESXBM5WWTSw/exec"
     const MAX_FILE_MB = 20;
     const POLL_INTERVAL_SEC = 20;
-    // ▲▲▲ 여기까지만 수정하면 바로 작동합니다 ▲▲▲
-    // =========================================================
+    // ▲▲▲ 여기까지만 수정하면 기관별 생성 + 통합 관리가 바로 작동합니다 ▲▲▲
+    // =========================================================================
 
-    const CLEAN_API_URL = String(API_URL || "").trim();
-    const IS_DEMO = !CLEAN_API_URL;
-    const LIKED_KEY = "boardro_liked_v1";
-    const AUTHOR_KEY = "boardro_author_v1";
-    const LAYOUT_KEY = "boardro_layout_v1";
+    const LIKED_KEY = "kiseboard_liked_v2";
+    const AUTHOR_KEY = "kiseboard_author_v2";
+    const LAYOUT_KEY = "kiseboard_layout_v2";
+    const API_OVERRIDE_KEY = "kiseboard_api_override_v2";
+    const DEMO_PIN = "1234";
 
-    // 시크릿 모드·iframe 환경에서도 오류가 나지 않는 안전한 스토리지 헬퍼
+    // 시크릿 모드·iframe 환경에서도 오류가 나지 않는 스토리지 헬퍼
     function safeStorageGet(key, fallback = "") {
       try {
         const val = localStorage.getItem(key);
@@ -429,40 +680,190 @@
       }
     }
     function safeStorageSet(key, value) {
-      try {
-        localStorage.setItem(key, value);
-      } catch {
-        // 스토리지 제한 환경에서는 메모리 상태로만 동작
-      }
+      try { localStorage.setItem(key, value); } catch {}
     }
 
-    // 기존 구글 시트 color 키와 100% 호환되는 비비드 네온 컬러 블록 맵
+    function getActiveApiUrl() {
+      const codeUrl = String(API_URL || "").trim();
+      if (codeUrl) return codeUrl;
+      return String(safeStorageGet(API_OVERRIDE_KEY, "") || "").trim();
+    }
+    function isDemoMode() {
+      return !getActiveApiUrl();
+    }
+
+    // 비비드 컬러 블록 디자인 맵
     const CARD_THEMES = {
-      lavender: { card: "bg-[#FF00E5] text-black border-[#FF00E5]", label: "MAGENTA" },
-      peach:    { card: "bg-[#FF3B00] text-black border-[#FF3B00]", label: "ORANGE" },
-      lemon:    { card: "bg-[#FFEE00] text-black border-[#FFEE00]", label: "YELLOW" },
-      white:    { card: "bg-[#FFFFFF] text-black border-[#FFFFFF]", label: "WHITE" },
-      mint:     { card: "bg-[#C6FF00] text-black border-[#C6FF00]", label: "LIME" },
-      sky:      { card: "bg-[#00E5FF] text-black border-[#00E5FF]", label: "CYAN" }
+      lavender: { card: "bg-[#FF00E5] text-black border-[#FF00E5]", hex: "#FF00E5", label: "MAGENTA", qrTheme: "magenta" },
+      peach:    { card: "bg-[#FF3B00] text-black border-[#FF3B00]", hex: "#FF3B00", label: "ORANGE",  qrTheme: "orange"  },
+      lemon:    { card: "bg-[#FFEE00] text-black border-[#FFEE00]", hex: "#FFEE00", label: "YELLOW",  qrTheme: "yellow"  },
+      white:    { card: "bg-[#FFFFFF] text-black border-[#FFFFFF]", hex: "#FFFFFF", label: "WHITE",   qrTheme: "black"   },
+      mint:     { card: "bg-[#C6FF00] text-black border-[#C6FF00]", hex: "#C6FF00", label: "LIME",    qrTheme: "yellow"  },
+      sky:      { card: "bg-[#00E5FF] text-black border-[#00E5FF]", hex: "#00E5FF", label: "CYAN",    qrTheme: "black"   }
     };
 
-    let allPosts = [];
-    let pendingPosts = null;
+    // 전역 애플리케이션 상태
+    let currentView = "hub";         // "hub" | "board"
+    let currentBoardId = "";         // 현재 열려있는 기관 보드 ID
+    let currentBoardMeta = null;     // 현재 열려있는 기관 보드 메타 정보
+    let hubBoards = [];              // 전체 기관 보드 목록
+    let hubRecentPosts = [];         // 통합 모니터링용 전체 게시물 목록
+    let hubActiveTab = "boards";     // "boards" | "monitor"
+    let allPosts = [];               // 현재 기관 보드의 게시물 목록
+    let pendingPosts = null;         // 백그라운드 폴링 대기 게시물
     let activeCategory = "전체";
     let activeMediaFilter = "all";
-    let selectedColor = "lavender"; // 기본 선택: 핫 마젠타
-    let currentLayout = safeStorageGet(LAYOUT_KEY, "masonry"); // masonry | grid
+    let selectedColor = "lavender";
+    let bfSelectedAccent = "lavender";
+    let currentLayout = safeStorageGet(LAYOUT_KEY, "masonry");
     let likedIds = new Set((() => {
-      try { return JSON.parse(safeStorageGet(LIKED_KEY, "[]")); }
-      catch { return []; }
+      try { return JSON.parse(safeStorageGet(LIKED_KEY, "[]")); } catch { return []; }
     })());
     let openCommentPostIds = new Set();
     let stagedFile = null;
     let presentList = [];
     let presentIdx = 0;
     let pendingPinCallback = null;
+    let adminSessionPin = "";        // 인증 완료 시 세션 동안 유지되는 관리자 비밀번호
 
-    // 주요 DOM 요소 참조
+    // 데모(미리보기) 전용 메모리 저장소
+    let demoStore = {
+      boards: [
+        {
+          board_id: "anyang-edu",
+          org_name: "안양교육지원청",
+          title: "우리들의 생각과 결과물을 공유해보자",
+          subtitle: "2026 교원 AI 융합 워크숍 — 실습 이미지, 음원, 영상, 자료를 자유롭게 올려주세요.",
+          categories: ["작품공유", "레퍼런스", "자료실", "한마디"],
+          accent: "lavender",
+          status: "open",
+          created_at: new Date(Date.now() - 3600000 * 5).toISOString(),
+          memo: "중등 AI 직무연수 1기 (김담당)"
+        },
+        {
+          board_id: "kise-studio",
+          org_name: "KISE 창작스튜디오",
+          title: "AI 미디어 아트 & 사운드 아카이브",
+          subtitle: "직접 만든 이미지·숏폼 영상·AI 음악을 올리고 서로 피드백을 남겨 보세요.",
+          categories: ["이미지", "AI음악", "영상작품", "피드백"],
+          accent: "peach",
+          status: "open",
+          created_at: new Date(Date.now() - 3600000 * 24).toISOString(),
+          memo: "상시 운영 포트폴리오 보드"
+        },
+        {
+          board_id: "gwanyang-hs",
+          org_name: "관양고등학교",
+          title: "진로 프로젝트 최종 결과물 전시관",
+          subtitle: "모둠별 발표 자료(PDF/PPT)와 시연 영상을 업로드해 주세요.",
+          categories: ["1모둠", "2모둠", "3모둠", "소감"],
+          accent: "lemon",
+          status: "locked",
+          created_at: new Date(Date.now() - 3600000 * 72).toISOString(),
+          memo: "제출 마감 완료 (발표용 열람)"
+        }
+      ],
+      posts: [
+        {
+          id: "demo_p1",
+          board_id: "anyang-edu",
+          created_at: new Date(Date.now() - 120000).toISOString(),
+          author: "진행자",
+          category: "작품공유",
+          title: "기관별로 독립된 보드 + 전용 QR 포스터",
+          content: "기관마다 ?board=기관코드 주소가 따로 생성되어 참여자들은 본인 기관의 글과 자료만 보게 됩니다. 상단 [← 통합 관리]를 눌러 다른 기관 보드도 둘러보세요!",
+          media_type: "image",
+          file_id: "",
+          file_name: "anyang_workshop_sample.png",
+          file_size: 215000,
+          local_url: "https://placehold.co/800x480/000000/FF00E5?text=ANYANG+EDU+BOARD",
+          link_url: "",
+          color: "lavender",
+          likes: 7,
+          comments: [
+            {
+              comment_id: "demo_c1",
+              post_id: "demo_p1",
+              created_at: new Date(Date.now() - 60000).toISOString(),
+              author: "박선생",
+              content: "기관별로 URL과 QR이 깔끔하게 분리되어 연수 운영하기 너무 편하겠네요!"
+            }
+          ]
+        },
+        {
+          id: "demo_p2",
+          board_id: "anyang-edu",
+          created_at: new Date(Date.now() - 600000).toISOString(),
+          author: "이민지",
+          category: "자료실",
+          title: "수업 활동지 및 프롬프트 가이드",
+          content: "PDF, HWP, PPT 자료를 첨부하면 기관별 구글 드라이브 하위 폴더에 자동으로 정리되어 저장됩니다.",
+          media_type: "file",
+          file_id: "",
+          file_name: "AI_수업_활동지_최종.pdf",
+          file_size: 2480000,
+          local_url: "#",
+          link_url: "",
+          color: "peach",
+          likes: 5,
+          comments: []
+        },
+        {
+          id: "demo_p3",
+          board_id: "kise-studio",
+          created_at: new Date(Date.now() - 1800000).toISOString(),
+          author: "김도윤",
+          category: "AI음악",
+          title: "네온 시티 테마 BGM 스케치",
+          content: "MP3/WAV 파일 직접 업로드도 가능하고, 용량이 큰 영상은 유튜브나 드라이브 링크만 넣으면 바로 재생됩니다.",
+          media_type: "none",
+          file_id: "",
+          file_name: "",
+          file_size: 0,
+          link_url: "https://kiseboard.vercel.app",
+          color: "lemon",
+          likes: 4,
+          comments: []
+        },
+        {
+          id: "demo_p4",
+          board_id: "gwanyang-hs",
+          created_at: new Date(Date.now() - 86400000).toISOString(),
+          author: "3모둠 대표",
+          category: "3모둠",
+          title: "우리 동네 친환경 지도 프로젝트 발표본",
+          content: "마감된 보드는 새 글 작성이 자동으로 잠겨서 발표 시간에 보드가 흐트러지지 않습니다.",
+          media_type: "image",
+          file_id: "",
+          file_name: "eco_map_slide.png",
+          file_size: 340000,
+          local_url: "https://placehold.co/800x480/000000/FFEE00?text=GWANYANG+PROJECT",
+          link_url: "",
+          color: "white",
+          likes: 9,
+          comments: []
+        }
+      ]
+    };
+
+    // 주요 DOM 참조
+    const hubView = document.getElementById("hubView");
+    const boardView = document.getElementById("boardView");
+    const hubContextBar = document.getElementById("hubContextBar");
+    const boardContextBar = document.getElementById("boardContextBar");
+    const hubHeaderActions = document.getElementById("hubHeaderActions");
+    const boardHeaderActions = document.getElementById("boardHeaderActions");
+    const navOrgBadge = document.getElementById("navOrgBadge");
+
+    const hubBoardsGrid = document.getElementById("hubBoardsGrid");
+    const hubBoardsEmpty = document.getElementById("hubBoardsEmpty");
+    const hubBoardsPanel = document.getElementById("hubBoardsPanel");
+    const hubMonitorPanel = document.getElementById("hubMonitorPanel");
+    const hubMonitorList = document.getElementById("hubMonitorList");
+    const monitorOrgFilter = document.getElementById("monitorOrgFilter");
+    const hubSearchInput = document.getElementById("hubSearchInput");
+    const hubStatusFilter = document.getElementById("hubStatusFilter");
+
     const boardEl = document.getElementById("board");
     const emptyEl = document.getElementById("emptyState");
     const postCountEl = document.getElementById("postCount");
@@ -470,12 +871,16 @@
     const statMediaCount = document.getElementById("statMediaCount");
     const statCommentCount = document.getElementById("statCommentCount");
     const chipsEl = document.getElementById("categoryChips");
-    const topNavCategories = document.getElementById("topNavCategories");
     const mediaFilterChipsEl = document.getElementById("mediaFilterChips");
     const searchInput = document.getElementById("searchInput");
     const layoutToggleBtn = document.getElementById("layoutToggleBtn");
     const layoutToggleText = document.getElementById("layoutToggleText");
+    const boardLockedBanner = document.getElementById("boardLockedBanner");
+    const openWriteBtn = document.getElementById("openWriteBtn");
+    const headerWriteBtn = document.getElementById("headerWriteBtn");
+
     const writeModal = document.getElementById("writeModal");
+    const boardFormModal = document.getElementById("boardFormModal");
     const qrModal = document.getElementById("qrModal");
     const pinModal = document.getElementById("pinModal");
     const pinInput = document.getElementById("pinInput");
@@ -491,14 +896,16 @@
     const lightbox = document.getElementById("lightbox");
     const lightboxImg = document.getElementById("lightboxImg");
     const toastEl = document.getElementById("toast");
+    const formErrorBox = document.getElementById("formErrorBox");
+    const diagModal = document.getElementById("diagModal");
+    const diagUrlInput = document.getElementById("diagUrlInput");
+    const diagResultBox = document.getElementById("diagResultBox");
+    const diagStatusDot = document.getElementById("diagStatusDot");
+    const diagStatusText = document.getElementById("diagStatusText");
 
-    // 초기 브랜드/타이틀 반영
-    document.getElementById("navBrandText").textContent = NAV_BRAND;
-    document.getElementById("boardTitleText").innerHTML = BOARD_TITLE_HTML;
-    document.getElementById("boardSubtitleText").textContent = BOARD_SUBTITLE;
-    if (IS_DEMO) document.getElementById("demoBanner").classList.remove("hidden");
-
-    // 유틸리티 함수
+    // =========================================================================
+    // 공통 유틸리티 함수 (XSS 방지, URL 정제, 시간/용량 포맷, 응답 파서)
+    // =========================================================================
     function escapeHtml(str) {
       return String(str || "")
         .replace(/&/g, "&amp;")
@@ -512,15 +919,16 @@
       const u = String(url || "").trim();
       if (!u) return "";
       if (/^https?:\/\//i.test(u)) return u;
-      if (/^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}(\/.*)?$/.test(u)) return "https://" + u;
+      if (/^[a-z0-9.-]+\.[a-z]{2,}(\/.*)?$/i.test(u)) return "https://" + u;
       return "";
     }
 
     function formatBytes(bytes) {
-      if (!bytes) return "";
-      if (bytes < 1024) return bytes + " B";
-      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
-      return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+      const n = Number(bytes || 0);
+      if (!n) return "";
+      if (n < 1024) return n + " B";
+      if (n < 1024 * 1024) return (n / 1024).toFixed(1) + " KB";
+      return (n / (1024 * 1024)).toFixed(1) + " MB";
     }
 
     function getFileExt(name) {
@@ -540,8 +948,7 @@
 
     function isRecentPost(iso) {
       const d = new Date(iso);
-      if (isNaN(d.getTime())) return false;
-      return (Date.now() - d.getTime()) < 1000 * 60 * 30; // 30분 이내 작성 글은 '신규' 배지 표시
+      return !isNaN(d.getTime()) && (Date.now() - d.getTime()) < 1000 * 60 * 30;
     }
 
     function showToast(msg) {
@@ -552,7 +959,7 @@
       showToast._t = setTimeout(() => {
         toastEl.classList.add("opacity-0", "translate-y-4");
         toastEl.classList.remove("opacity-100", "translate-y-0");
-      }, 2800);
+      }, 3000);
     }
 
     // iframe 제약에서도 안정적으로 작동하는 복사 함수
@@ -572,7 +979,100 @@
       }
     }
 
-    // 커스텀 PIN 모달
+    // 기관 보드의 공유용 정식 URL 생성
+    function getBoardShareUrl(boardId) {
+      const rawHref = String(window.location.href || "");
+      const isCleanWeb = /^https?:\/\//i.test(rawHref) && rawHref.length <= 160;
+      const base = isCleanWeb
+        ? (window.location.origin + window.location.pathname).replace(/\/+$/, "")
+        : DEFAULT_PUBLIC_URL.replace(/\/+$/, "");
+      return `${base}/?board=${encodeURIComponent(boardId)}`;
+    }
+
+    // 상단 연동 상태 표시 갱신
+    function updateConnectionBadge(state = null) {
+      const demo = isDemoMode();
+      document.getElementById("demoBanner").classList.toggle("hidden", !demo);
+      if (demo) {
+        diagStatusDot.className = "w-2 h-2 rounded-full bg-[#FFEE00]";
+        diagStatusText.textContent = "미리보기";
+      } else if (state === "error") {
+        diagStatusDot.className = "w-2 h-2 rounded-full bg-[#FF3B00]";
+        diagStatusText.textContent = "연동 오류";
+      } else {
+        diagStatusDot.className = "w-2 h-2 rounded-full bg-[#C6FF00]";
+        diagStatusText.textContent = "시트 연동";
+      }
+    }
+
+    function updateAdminAuthUi() {
+      const icon = document.getElementById("adminAuthIcon");
+      const label = document.getElementById("adminAuthLabel");
+      if (adminSessionPin) {
+        icon.textContent = "🔓";
+        label.textContent = "관리자 인증됨";
+      } else {
+        icon.textContent = "🔒";
+        label.textContent = "관리자 인증";
+      }
+    }
+
+    // Apps Script 응답 파서 (HTML 로그인 페이지 등 오류 원인을 정확히 안내)
+    async function parseAppsScriptResponse(res) {
+      const text = await res.text();
+      if (!text) throw new Error("구글 스크립트에서 빈 응답이 왔습니다.");
+      if (/^\s*<!doctype\s+html|^\s*<html/i.test(text)) {
+        throw new Error("구글 로그인 화면이 반환되었습니다. Apps Script 배포 시 [액세스 권한이 있는 사용자]를 반드시 [모든 사용자]로 설정하고 [새 버전]으로 재배포해 주세요.");
+      }
+      try {
+        return JSON.parse(text);
+      } catch {
+        throw new Error("올바른 JSON 응답이 아닙니다. 배포 URL(/exec)이 정확한지 확인해 주세요.");
+      }
+    }
+
+    // Apps Script GET / POST 헬퍼
+    async function getFromAppsScript(query = "") {
+      const endpoint = getActiveApiUrl();
+      if (!endpoint) throw new Error("API_URL이 비어 있습니다.");
+      const sep = endpoint.includes("?") ? "&" : "?";
+      const url = query ? `${endpoint}${sep}${query}` : endpoint;
+      try {
+        const res = await fetch(url, { method: "GET", redirect: "follow" });
+        return await parseAppsScriptResponse(res);
+      } catch (err) {
+        if (err && (err.name === "TypeError" || /Failed to fetch/i.test(err.message))) {
+          throw new Error("구글 스크립트 연결 실패: 배포 권한이 [모든 사용자]인지 확인하고 [새 버전]으로 재배포해 주세요.");
+        }
+        throw err;
+      }
+    }
+
+    async function postToAppsScript(payload) {
+      const endpoint = getActiveApiUrl();
+      if (!endpoint) throw new Error("API_URL이 비어 있습니다.");
+      if (!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec(\?.*)?$/i.test(endpoint)) {
+        throw new Error("API_URL 형식이 올바르지 않습니다. 'https://script.google.com/macros/s/.../exec' 주소를 넣어 주세요.");
+      }
+      try {
+        const res = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(payload),
+          redirect: "follow"
+        });
+        return await parseAppsScriptResponse(res);
+      } catch (err) {
+        if (err && (err.name === "TypeError" || /Failed to fetch/i.test(err.message))) {
+          throw new Error("구글 스크립트 연결 실패(CORS/권한): Apps Script 배포에서 [모든 사용자] 권한으로 [새 버전] 재배포 후 다시 시도해 주세요.");
+        }
+        throw err;
+      }
+    }
+
+    // =========================================================================
+    // 커스텀 PIN 모달 & 관리자 세션 인증 헬퍼
+    // =========================================================================
     function openPinDialog(title, desc, onConfirm) {
       document.getElementById("pinModalTitle").textContent = title;
       document.getElementById("pinModalDesc").textContent = desc;
@@ -598,7 +1098,730 @@
       if (cb) await cb(pin);
     });
 
-    // 레이아웃(담벼락 vs 그리드) 전환
+    // 이미 인증된 관리자는 재입력 없이 바로 실행, 미인증 시 PIN 검증 후 세션 저장
+    function requireAdminPin(title, desc, callback) {
+      if (adminSessionPin) {
+        callback(adminSessionPin);
+        return;
+      }
+      openPinDialog(title, desc, async (pin) => {
+        if (!pin) return;
+        if (isDemoMode()) {
+          if (pin !== DEMO_PIN) {
+            showToast("비밀번호가 일치하지 않습니다. (미리보기 기본값: 1234)");
+            return;
+          }
+          adminSessionPin = pin;
+          updateAdminAuthUi();
+          callback(pin);
+          return;
+        }
+        try {
+          const res = await postToAppsScript({ action: "verify_admin", pin });
+          if (!res.ok) {
+            showToast(res.error || "관리자 비밀번호가 일치하지 않습니다.");
+            return;
+          }
+          adminSessionPin = pin;
+          updateAdminAuthUi();
+          callback(pin);
+        } catch (err) {
+          showToast(err.message || "인증 중 오류가 발생했습니다.");
+        }
+      });
+    }
+
+    document.getElementById("adminAuthBtn").addEventListener("click", () => {
+      if (adminSessionPin) {
+        adminSessionPin = "";
+        updateAdminAuthUi();
+        showToast("관리자 인증을 잠갔습니다.");
+      } else {
+        requireAdminPin("관리자 인증", "통합 관리 기능(보드 생성·수정·마감·삭제)을 열려면 비밀번호를 입력하세요.", () => {
+          showToast("관리자 인증이 완료되었습니다.");
+        });
+      }
+    });
+
+    // =========================================================================
+    // 뷰 전환 (통합 관리 허브 ↔ 개별 기관 보드)
+    // =========================================================================
+    function updateBrowserUrl(boardId) {
+      try {
+        if (!/^https?:\/\//i.test(window.location.href)) return;
+        const url = new URL(window.location.href);
+        if (boardId) url.searchParams.set("board", boardId);
+        else url.searchParams.delete("board");
+        window.history.pushState({ boardId }, "", url.toString());
+      } catch {
+        // iframe(about:srcdoc) 환경에서는 주소 변경 무시
+      }
+    }
+
+    function navigateToHub(pushUrl = true) {
+      currentView = "hub";
+      currentBoardId = "";
+      currentBoardMeta = null;
+      if (pushUrl) updateBrowserUrl("");
+
+      hubView.classList.remove("hidden");
+      boardView.classList.add("hidden");
+      hubContextBar.classList.remove("hidden");
+      hubContextBar.classList.add("sm:flex");
+      boardContextBar.classList.add("hidden");
+      boardContextBar.classList.remove("flex");
+      hubHeaderActions.classList.remove("hidden");
+      hubHeaderActions.classList.add("flex");
+      boardHeaderActions.classList.add("hidden");
+      boardHeaderActions.classList.remove("flex");
+
+      document.title = `${NAV_BRAND} — 기관별 보드 통합 관리 센터`;
+      loadHubData({ silent: true });
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function navigateToBoard(boardId, pushUrl = true) {
+      currentView = "board";
+      currentBoardId = boardId;
+      activeCategory = "전체";
+      activeMediaFilter = "all";
+      searchInput.value = "";
+      openCommentPostIds.clear();
+      pendingPosts = null;
+      newPostsBar.classList.add("hidden");
+      if (pushUrl) updateBrowserUrl(boardId);
+
+      hubView.classList.add("hidden");
+      boardView.classList.remove("hidden");
+      hubContextBar.classList.add("hidden");
+      hubContextBar.classList.remove("sm:flex");
+      boardContextBar.classList.remove("hidden");
+      boardContextBar.classList.add("flex");
+      hubHeaderActions.classList.add("hidden");
+      hubHeaderActions.classList.remove("flex");
+      boardHeaderActions.classList.remove("hidden");
+      boardHeaderActions.classList.add("flex");
+
+      loadBoardData({ background: false, silent: true });
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    document.getElementById("brandHomeBtn").addEventListener("click", () => navigateToHub(true));
+    document.getElementById("backToHubBtn").addEventListener("click", () => navigateToHub(true));
+
+    window.addEventListener("popstate", () => {
+      try {
+        const bid = new URLSearchParams(window.location.search).get("board");
+        if (bid) navigateToBoard(bid, false);
+        else navigateToHub(false);
+      } catch {}
+    });
+
+    // =========================================================================
+    // VIEW 1: 통합 관리 허브 데이터 로드 & 렌더링
+    // =========================================================================
+    function buildDemoHubPayload() {
+      const boardNameMap = {};
+      demoStore.boards.forEach(b => { boardNameMap[b.board_id] = b.org_name; });
+
+      let totalMedia = 0;
+      let totalComments = 0;
+      const statsMap = {};
+      demoStore.boards.forEach(b => {
+        statsMap[b.board_id] = { postCount: 0, mediaCount: 0, commentCount: 0, lastActivity: b.created_at };
+      });
+
+      demoStore.posts.forEach(p => {
+        const hasMedia = (p.media_type && p.media_type !== "none") || Boolean(p.link_url);
+        const cLen = (p.comments && p.comments.length) || 0;
+        if (hasMedia) totalMedia++;
+        totalComments += cLen;
+        const st = statsMap[p.board_id];
+        if (st) {
+          st.postCount++;
+          if (hasMedia) st.mediaCount++;
+          st.commentCount += cLen;
+          if (p.created_at > st.lastActivity) st.lastActivity = p.created_at;
+        }
+      });
+
+      const boards = demoStore.boards.map(b => ({
+        ...b,
+        ...(statsMap[b.board_id] || { postCount: 0, mediaCount: 0, commentCount: 0, lastActivity: b.created_at })
+      }));
+
+      const recentPosts = demoStore.posts.map(p => ({ ...p, org_name: boardNameMap[p.board_id] || p.board_id }));
+
+      return {
+        boards,
+        recentPosts,
+        stats: {
+          totalBoards: boards.length,
+          openBoards: boards.filter(b => b.status === "open").length,
+          totalPosts: demoStore.posts.length,
+          totalMedia,
+          totalComments
+        }
+      };
+    }
+
+    async function loadHubData({ silent = false } = {}) {
+      if (isDemoMode()) {
+        const demo = buildDemoHubPayload();
+        hubBoards = demo.boards;
+        hubRecentPosts = demo.recentPosts;
+        renderHubStats(demo.stats);
+        renderHub();
+        return;
+      }
+
+      try {
+        const json = await getFromAppsScript("mode=hub");
+        if (!json.ok) throw new Error(json.error || "통합 데이터를 불러오지 못했습니다.");
+        updateConnectionBadge("ok");
+        hubBoards = json.boards || [];
+        hubRecentPosts = json.recentPosts || [];
+        renderHubStats(json.stats || {});
+        renderHub();
+        if (!silent) showToast("통합 관리 현황을 갱신했습니다.");
+      } catch (err) {
+        console.error(err);
+        updateConnectionBadge("error");
+        if (!silent) showToast(err.message || "통합 데이터 로드 실패");
+      }
+    }
+
+    function renderHubStats(stats) {
+      document.getElementById("hubStatBoards").textContent = Number(stats.totalBoards || hubBoards.length);
+      document.getElementById("hubStatOpenSub").textContent = `진행중 ${Number(stats.openBoards || 0)}`;
+      document.getElementById("hubStatPosts").textContent = Number(stats.totalPosts || 0);
+      document.getElementById("hubStatMedia").textContent = Number(stats.totalMedia || 0);
+      document.getElementById("hubStatComments").textContent = Number(stats.totalComments || 0);
+    }
+
+    function renderHub() {
+      // 모니터링 기관 드롭다운 갱신
+      const prevOrgVal = monitorOrgFilter.value;
+      monitorOrgFilter.innerHTML = `<option value="all">모든 기관 보기 (${hubBoards.length})</option>` +
+        hubBoards.map(b => `<option value="${escapeHtml(b.board_id)}">${escapeHtml(b.org_name)} (${escapeHtml(b.board_id)})</option>`).join("");
+      if ([...monitorOrgFilter.options].some(o => o.value === prevOrgVal)) {
+        monitorOrgFilter.value = prevOrgVal;
+      }
+
+      renderHubBoardsGrid();
+      renderHubMonitorList();
+    }
+
+    function renderHubBoardsGrid() {
+      const q = hubSearchInput.value.trim().toLowerCase();
+      const statusF = hubStatusFilter.value;
+
+      const filtered = hubBoards.filter(b => {
+        const matchStatus = statusF === "all" || b.status === statusF;
+        const text = `${b.org_name} ${b.board_id} ${b.title} ${b.memo || ""}`.toLowerCase();
+        return matchStatus && (!q || text.includes(q));
+      });
+
+      if (filtered.length === 0) {
+        hubBoardsGrid.innerHTML = "";
+        hubBoardsEmpty.classList.remove("hidden");
+        return;
+      }
+
+      hubBoardsEmpty.classList.add("hidden");
+      hubBoardsGrid.innerHTML = filtered.map((b, idx) => {
+        const theme = CARD_THEMES[b.accent] || CARD_THEMES.lavender;
+        const isLocked = b.status === "locked";
+        const num = String(idx + 1).padStart(2, "0");
+
+        return `
+          <article class="rounded-[22px] bg-[#0E0E10] border-2 p-5 sm:p-6 flex flex-col justify-between transition-all hover:-translate-y-1 hover:shadow-[0_18px_40px_rgba(255,255,255,0.08)]" style="border-color:${theme.hex};">
+            <div>
+              <!-- 상단 기관 번호 + 상태 배지 -->
+              <div class="flex items-start justify-between gap-2 mb-3">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="px-2 py-0.5 rounded font-mono text-xs font-black text-black flex-shrink-0" style="background:${theme.hex};">${num}</span>
+                  <h3 class="text-lg font-black text-white truncate">${escapeHtml(b.org_name)}</h3>
+                </div>
+                <span class="px-2.5 py-1 rounded-md font-mono text-[11px] font-black flex-shrink-0 ${isLocked ? "bg-[#FF3B00]/20 text-[#FF3B00] border border-[#FF3B00]/40" : "bg-[#C6FF00]/15 text-[#C6FF00] border border-[#C6FF00]/40"}">
+                  ${isLocked ? "🔒 마감됨" : "● 진행중"}
+                </span>
+              </div>
+
+              <!-- 보드 코드 & 제목 -->
+              <div class="font-mono text-[11px] text-white/45 mb-2">?board=${escapeHtml(b.board_id)}</div>
+              <p class="text-sm font-bold text-white/90 line-clamp-1">${escapeHtml(b.title)}</p>
+              ${b.memo ? `<p class="text-xs text-white/50 mt-1.5 line-clamp-1">📌 ${escapeHtml(b.memo)}</p>` : ""}
+
+              <!-- 기관별 수치 요약 -->
+              <div class="grid grid-cols-3 gap-2 mt-4 pt-3.5 border-t border-white/10 text-center">
+                <div class="rounded-xl bg-black/70 border border-white/10 py-2">
+                  <div class="font-mono text-base font-black text-white">${Number(b.postCount || 0)}</div>
+                  <div class="text-[10px] font-bold text-white/45">카드</div>
+                </div>
+                <div class="rounded-xl bg-black/70 border border-white/10 py-2">
+                  <div class="font-mono text-base font-black text-white">${Number(b.mediaCount || 0)}</div>
+                  <div class="text-[10px] font-bold text-white/45">미디어</div>
+                </div>
+                <div class="rounded-xl bg-black/70 border border-white/10 py-2">
+                  <div class="font-mono text-base font-black text-white">${Number(b.commentCount || 0)}</div>
+                  <div class="text-[10px] font-bold text-white/45">댓글</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 하단 원클릭 액션 바 -->
+            <div class="mt-5 space-y-2">
+              <div class="grid grid-cols-3 gap-2">
+                <button type="button" data-hub-action="enter" data-board-id="${escapeHtml(b.board_id)}" class="col-span-2 py-2.5 rounded-xl font-black text-xs sm:text-sm text-black transition-all active:scale-95" style="background:${theme.hex};">
+                  보드 입장 ↗
+                </button>
+                <button type="button" data-hub-action="qr" data-board-id="${escapeHtml(b.board_id)}" class="py-2.5 rounded-xl bg-white hover:bg-[#FFEE00] text-black font-black text-xs sm:text-sm transition-all active:scale-95">
+                  QR 보기
+                </button>
+              </div>
+              <div class="flex items-center justify-between gap-1 pt-2 border-t border-white/10 text-[11px]">
+                <button type="button" data-hub-action="copy" data-board-id="${escapeHtml(b.board_id)}" class="px-2 py-1 rounded text-white/65 hover:text-[#FFEE00] font-bold">링크 복사</button>
+                <div class="flex items-center gap-1">
+                  <button type="button" data-hub-action="toggle-lock" data-board-id="${escapeHtml(b.board_id)}" class="px-2 py-1 rounded text-white/65 hover:text-white font-bold">${isLocked ? "접수 재개" : "업로드 마감"}</button>
+                  <button type="button" data-hub-action="edit" data-board-id="${escapeHtml(b.board_id)}" class="px-2 py-1 rounded text-white/65 hover:text-white font-bold">설정</button>
+                  <button type="button" data-hub-action="delete" data-board-id="${escapeHtml(b.board_id)}" class="px-2 py-1 rounded text-white/45 hover:text-[#FF3B00] font-bold">삭제</button>
+                </div>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join("");
+    }
+
+    function renderHubMonitorList() {
+      const q = hubSearchInput.value.trim().toLowerCase();
+      const orgF = monitorOrgFilter.value;
+
+      const filtered = hubRecentPosts.filter(p => {
+        const matchOrg = orgF === "all" || p.board_id === orgF;
+        const text = `${p.org_name || ""} ${p.board_id} ${p.author} ${p.title} ${p.content} ${p.file_name}`.toLowerCase();
+        return matchOrg && (!q || text.includes(q));
+      });
+
+      if (filtered.length === 0) {
+        hubMonitorList.innerHTML = `<div class="py-16 text-center text-sm text-white/45">표시할 게시물이 없습니다.</div>`;
+        return;
+      }
+
+      hubMonitorList.innerHTML = filtered.map(p => {
+        const mediaBadge = p.media_type && p.media_type !== "none"
+          ? `<span class="px-2 py-0.5 rounded bg-white/10 font-mono text-[10px] font-bold text-[#FFEE00] uppercase">${escapeHtml(p.media_type)}</span>`
+          : "";
+        return `
+          <div class="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-white/[0.03] transition-colors">
+            <div class="min-w-0 flex-1 space-y-1">
+              <div class="flex items-center gap-2 flex-wrap text-xs">
+                <span class="px-2 py-0.5 rounded bg-[#FF00E5]/20 text-[#FF00E5] font-black">${escapeHtml(p.org_name || p.board_id)}</span>
+                <span class="px-2 py-0.5 rounded bg-white/10 text-white/80 font-bold">${escapeHtml(p.category)}</span>
+                ${mediaBadge}
+                <span class="font-bold text-white">${escapeHtml(p.author)}</span>
+                <span class="font-mono text-[11px] text-white/45">${formatTime(p.created_at)}</span>
+              </div>
+              <div class="text-sm font-bold text-white truncate">${escapeHtml(p.title || p.content || p.file_name || "(제목 없음)")}</div>
+              ${p.title && p.content ? `<p class="text-xs text-white/55 line-clamp-1">${escapeHtml(p.content)}</p>` : ""}
+            </div>
+            <div class="flex items-center gap-2 flex-shrink-0">
+              <span class="font-mono text-xs text-white/50">♥ ${Number(p.likes || 0)} · 💬 ${(p.comments || []).length}</span>
+              <button type="button" data-monitor-action="go" data-board-id="${escapeHtml(p.board_id)}" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white hover:text-black text-xs font-bold transition-colors">보드 보기</button>
+              <button type="button" data-monitor-action="delete" data-post-id="${escapeHtml(p.id)}" class="px-3 py-1.5 rounded-lg bg-[#FF3B00]/20 hover:bg-[#FF3B00] text-[#FF3B00] hover:text-black text-xs font-bold transition-colors">삭제</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // 허브 탭 전환
+    const hubTabBoardsBtn = document.getElementById("hubTabBoardsBtn");
+    const hubTabMonitorBtn = document.getElementById("hubTabMonitorBtn");
+    function setHubTab(tab) {
+      hubActiveTab = tab;
+      const isBoards = tab === "boards";
+      hubBoardsPanel.classList.toggle("hidden", !isBoards);
+      hubMonitorPanel.classList.toggle("hidden", isBoards);
+      hubTabBoardsBtn.className = isBoards
+        ? "px-4 py-2 rounded-lg bg-[#FFEE00] text-black text-xs sm:text-sm font-black transition-all"
+        : "px-4 py-2 rounded-lg bg-black border border-white/15 text-white/70 hover:text-white text-xs sm:text-sm font-bold transition-all";
+      hubTabMonitorBtn.className = !isBoards
+        ? "px-4 py-2 rounded-lg bg-[#FFEE00] text-black text-xs sm:text-sm font-black transition-all"
+        : "px-4 py-2 rounded-lg bg-black border border-white/15 text-white/70 hover:text-white text-xs sm:text-sm font-bold transition-all";
+    }
+    hubTabBoardsBtn.addEventListener("click", () => setHubTab("boards"));
+    hubTabMonitorBtn.addEventListener("click", () => setHubTab("monitor"));
+    hubSearchInput.addEventListener("input", renderHub);
+    hubStatusFilter.addEventListener("change", renderHubBoardsGrid);
+    monitorOrgFilter.addEventListener("change", renderHubMonitorList);
+
+    // 엑셀(CSV) 통합 내보내기
+    document.getElementById("exportCsvBtn").addEventListener("click", () => {
+      if (!hubRecentPosts.length) { showToast("내보낼 게시물이 없습니다."); return; }
+      const esc = (v) => `"${String(v || "").replace(/"/g, '""')}"`;
+      const header = ["기관명", "보드코드", "작성시각", "카테고리", "작성자", "제목", "내용", "미디어유형", "파일명", "링크", "좋아요", "댓글수"];
+      const rows = hubRecentPosts.map(p => [
+        p.org_name || p.board_id, p.board_id, p.created_at, p.category, p.author,
+        p.title, p.content, p.media_type, p.file_name, p.link_url, p.likes, (p.comments || []).length
+      ].map(esc).join(","));
+      const csv = "\uFEFF" + [header.map(esc).join(","), ...rows].join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `kiseboard-all-posts-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("전체 기관 게시물을 CSV로 저장했습니다.");
+    });
+
+    // 허브 카드 버튼 이벤트 위임
+    hubBoardsGrid.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-hub-action]");
+      if (!btn) return;
+      const action = btn.dataset.hubAction;
+      const bid = btn.dataset.boardId;
+      const board = hubBoards.find(b => b.board_id === bid);
+      if (!board) return;
+
+      if (action === "enter") {
+        navigateToBoard(bid, true);
+      } else if (action === "qr") {
+        const themeKey = (CARD_THEMES[board.accent] && CARD_THEMES[board.accent].qrTheme) || "yellow";
+        openQrModalFor(getBoardShareUrl(bid), board.org_name, themeKey);
+      } else if (action === "copy") {
+        const ok = copyTextSafe(getBoardShareUrl(bid));
+        showToast(ok ? `[${board.org_name}] 보드 주소를 복사했습니다.` : "주소 복사에 실패했습니다.");
+      } else if (action === "edit") {
+        requireAdminPin("기관 보드 설정", `[${board.org_name}] 보드 설정을 수정하려면 관리자 비밀번호를 입력하세요.`, () => {
+          openBoardFormModal("edit", board);
+        });
+      } else if (action === "toggle-lock") {
+        const nextStatus = board.status === "locked" ? "open" : "locked";
+        const label = nextStatus === "locked" ? "업로드 마감" : "접수 재개";
+        requireAdminPin(label, `[${board.org_name}] 보드를 '${label}' 상태로 변경하시겠습니까?`, async (pin) => {
+          if (isDemoMode()) {
+            const target = demoStore.boards.find(b => b.board_id === bid);
+            if (target) target.status = nextStatus;
+            loadHubData({ silent: true });
+            showToast(`[${board.org_name}] ${label} 처리되었습니다.`);
+            return;
+          }
+          try {
+            const res = await postToAppsScript({ action: "update_board", pin, board_id: bid, status: nextStatus });
+            if (!res.ok) throw new Error(res.error || "상태 변경 실패");
+            await loadHubData({ silent: true });
+            showToast(`[${board.org_name}] ${label} 처리되었습니다.`);
+          } catch (err) {
+            showToast(err.message || "변경 실패");
+          }
+        });
+      } else if (action === "delete") {
+        requireAdminPin("기관 보드 삭제", `[${board.org_name}] 보드와 소속 게시물 전체를 삭제합니다. 관리자 비밀번호를 입력하세요.`, async (pin) => {
+          if (isDemoMode()) {
+            demoStore.boards = demoStore.boards.filter(b => b.board_id !== bid);
+            demoStore.posts = demoStore.posts.filter(p => p.board_id !== bid);
+            loadHubData({ silent: true });
+            showToast(`[${board.org_name}] 보드가 삭제되었습니다.`);
+            return;
+          }
+          try {
+            const res = await postToAppsScript({ action: "delete_board", pin, board_id: bid });
+            if (!res.ok) throw new Error(res.error || "보드 삭제 실패");
+            await loadHubData({ silent: true });
+            showToast(`[${board.org_name}] 보드가 삭제되었습니다.`);
+          } catch (err) {
+            showToast(err.message || "보드 삭제 실패");
+          }
+        });
+      }
+    });
+
+    // 모니터링 리스트 액션 위임
+    hubMonitorList.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-monitor-action]");
+      if (!btn) return;
+      if (btn.dataset.monitorAction === "go") {
+        navigateToBoard(btn.dataset.boardId, true);
+      } else if (btn.dataset.monitorAction === "delete") {
+        const pid = btn.dataset.postId;
+        requireAdminPin("게시물 삭제", "선택한 게시물과 댓글을 삭제하려면 관리자 비밀번호를 입력하세요.", async (pin) => {
+          if (isDemoMode()) {
+            demoStore.posts = demoStore.posts.filter(p => p.id !== pid);
+            loadHubData({ silent: true });
+            showToast("게시물이 삭제되었습니다.");
+            return;
+          }
+          try {
+            const res = await postToAppsScript({ action: "delete", id: pid, pin });
+            if (!res.ok) throw new Error(res.error || "삭제 실패");
+            await loadHubData({ silent: true });
+            showToast("게시물이 삭제되었습니다.");
+          } catch (err) {
+            showToast(err.message || "삭제 실패");
+          }
+        });
+      }
+    });
+
+    // =========================================================================
+    // 기관 보드 생성 / 수정 모달 로직
+    // =========================================================================
+    function updateBfAccentUI() {
+      document.querySelectorAll("#bfAccentPalette .bf-swatch").forEach(el => {
+        const active = el.dataset.accent === bfSelectedAccent;
+        el.classList.toggle("border-white", active);
+        el.classList.toggle("ring-2", active);
+        el.classList.toggle("ring-white/40", active);
+        el.classList.toggle("scale-110", active);
+        el.classList.toggle("border-transparent", !active);
+      });
+    }
+
+    document.getElementById("bfAccentPalette").addEventListener("click", (e) => {
+      const sw = e.target.closest(".bf-swatch");
+      if (!sw) return;
+      bfSelectedAccent = sw.dataset.accent;
+      updateBfAccentUI();
+    });
+
+    function openBoardFormModal(mode, board = null) {
+      document.getElementById("bfMode").value = mode;
+      const errBox = document.getElementById("bfErrorBox");
+      errBox.classList.add("hidden");
+      errBox.textContent = "";
+
+      const idInput = document.getElementById("bfBoardId");
+      if (mode === "edit" && board) {
+        document.getElementById("boardModalBadge").textContent = "EDIT BOARD";
+        document.getElementById("boardModalTitle").textContent = "기관 보드 설정 수정";
+        document.getElementById("bfSubmitBtn").textContent = "변경사항 저장하기";
+        document.getElementById("bfOrgName").value = board.org_name || "";
+        idInput.value = board.board_id || "";
+        idInput.readOnly = true;
+        idInput.classList.add("opacity-60");
+        document.getElementById("bfTitle").value = board.title || "";
+        document.getElementById("bfSubtitle").value = board.subtitle || "";
+        document.getElementById("bfCategories").value = (board.categories || []).join(", ");
+        document.getElementById("bfMemo").value = board.memo || "";
+        bfSelectedAccent = board.accent || "lavender";
+      } else {
+        document.getElementById("boardModalBadge").textContent = "NEW ORGANIZATION";
+        document.getElementById("boardModalTitle").textContent = "새 기관 보드 생성";
+        document.getElementById("bfSubmitBtn").textContent = "기관 보드 생성하기 ↗";
+        document.getElementById("bfOrgName").value = "";
+        idInput.value = "";
+        idInput.readOnly = false;
+        idInput.classList.remove("opacity-60");
+        document.getElementById("bfTitle").value = "우리들의 생각과 결과물을 공유해보자";
+        document.getElementById("bfSubtitle").value = "사진, 영상, 음악, 문서, 링크를 QR 스캔 한 번으로 바로 올리고 댓글로 소통해 보세요.";
+        document.getElementById("bfCategories").value = "작품공유, 레퍼런스, 자료실, 한마디";
+        document.getElementById("bfMemo").value = "";
+        bfSelectedAccent = "lavender";
+      }
+      updateBfAccentUI();
+      boardFormModal.classList.remove("hidden");
+      boardFormModal.classList.add("flex");
+    }
+
+    function closeBoardFormModal() {
+      boardFormModal.classList.add("hidden");
+      boardFormModal.classList.remove("flex");
+    }
+
+    document.getElementById("openCreateBoardBtn").addEventListener("click", () => {
+      requireAdminPin("새 기관 보드 생성", "기관별 보드를 새로 만들려면 관리자 비밀번호를 입력하세요.", () => {
+        openBoardFormModal("create");
+      });
+    });
+    document.getElementById("closeBoardFormBtn").addEventListener("click", closeBoardFormModal);
+    boardFormModal.addEventListener("click", (e) => { if (e.target === boardFormModal) closeBoardFormModal(); });
+
+    document.getElementById("boardMetaForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const mode = document.getElementById("bfMode").value;
+      const orgName = document.getElementById("bfOrgName").value.trim();
+      const rawId = document.getElementById("bfBoardId").value.trim();
+      const title = document.getElementById("bfTitle").value.trim();
+      const subtitle = document.getElementById("bfSubtitle").value.trim();
+      const categories = document.getElementById("bfCategories").value.trim();
+      const memo = document.getElementById("bfMemo").value.trim();
+      const errBox = document.getElementById("bfErrorBox");
+      const submitBtn = document.getElementById("bfSubmitBtn");
+
+      errBox.classList.add("hidden");
+      if (!orgName) { errBox.textContent = "기관명을 입력해 주세요."; errBox.classList.remove("hidden"); return; }
+
+      const slug = rawId
+        ? rawId.toLowerCase().replace(/[^a-z0-9-_]/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "")
+        : ("org-" + Date.now().toString(36).slice(-5));
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = "저장 중...";
+      try {
+        if (isDemoMode()) {
+          const catList = categories.split(",").map(s => s.trim()).filter(Boolean);
+          if (mode === "create") {
+            if (demoStore.boards.some(b => b.board_id === slug)) {
+              throw new Error(`이미 사용 중인 보드 코드(${slug})입니다.`);
+            }
+            demoStore.boards.unshift({
+              board_id: slug,
+              org_name: orgName,
+              title: title || "우리들의 생각과 결과물을 공유해보자",
+              subtitle,
+              categories: catList.length ? catList : ["작품공유", "레퍼런스", "자료실", "한마디"],
+              accent: bfSelectedAccent,
+              status: "open",
+              created_at: new Date().toISOString(),
+              memo
+            });
+          } else {
+            const target = demoStore.boards.find(b => b.board_id === rawId);
+            if (target) {
+              target.org_name = orgName;
+              target.title = title;
+              target.subtitle = subtitle;
+              target.categories = catList.length ? catList : target.categories;
+              target.accent = bfSelectedAccent;
+              target.memo = memo;
+            }
+          }
+          closeBoardFormModal();
+          await loadHubData({ silent: true });
+          showToast(mode === "create" ? `[${orgName}] 전용 보드가 생성되었습니다!` : "기관 보드 설정이 수정되었습니다.");
+        } else {
+          const action = mode === "create" ? "create_board" : "update_board";
+          const res = await postToAppsScript({
+            action,
+            pin: adminSessionPin,
+            board_id: mode === "create" ? slug : rawId,
+            org_name: orgName,
+            title,
+            subtitle,
+            categories,
+            accent: bfSelectedAccent,
+            memo
+          });
+          if (!res.ok) throw new Error(res.error || "저장 실패");
+          closeBoardFormModal();
+          await loadHubData({ silent: true });
+          showToast(mode === "create" ? `[${orgName}] 전용 보드가 생성되었습니다!` : "기관 보드 설정이 수정되었습니다.");
+        }
+      } catch (err) {
+        errBox.textContent = err.message || "처리 중 오류가 발생했습니다.";
+        errBox.classList.remove("hidden");
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = mode === "create" ? "기관 보드 생성하기 ↗" : "변경사항 저장하기";
+      }
+    });
+
+    // =========================================================================
+    // VIEW 2: 개별 기관 보드 데이터 로드 & 렌더링
+    // =========================================================================
+    function applyBoardMetaToUI(board) {
+      currentBoardMeta = board;
+      const theme = CARD_THEMES[board.accent] || CARD_THEMES.lavender;
+      navOrgBadge.textContent = board.org_name;
+      document.title = `${board.org_name} — ${NAV_BRAND}`;
+
+      const orgPill = document.getElementById("boardHeroOrgPill");
+      orgPill.textContent = board.org_name;
+      orgPill.style.backgroundColor = theme.hex;
+
+      document.getElementById("boardHeroCodeText").textContent = `?board=${board.board_id}`;
+      document.getElementById("boardTitleText").textContent = board.title || "우리들의 생각과 결과물을 공유해보자";
+      document.getElementById("boardSubtitleText").textContent = board.subtitle || "";
+      document.getElementById("writeModalOrgBadge").textContent = board.org_name;
+
+      // 마감 상태 반영
+      const isLocked = board.status === "locked";
+      boardLockedBanner.classList.toggle("hidden", !isLocked);
+      openWriteBtn.classList.toggle("hidden", isLocked);
+      headerWriteBtn.classList.toggle("md:inline-flex", !isLocked);
+      headerWriteBtn.classList.toggle("hidden", isLocked);
+
+      // 기관별 맞춤 카테고리 칩 및 작성 모달 셀렉트 갱신
+      const cats = Array.isArray(board.categories) && board.categories.length
+        ? board.categories
+        : ["작품공유", "레퍼런스", "자료실", "한마디"];
+
+      chipsEl.innerHTML = ["전체", ...cats]
+        .map(cat => `<button type="button" class="cat-chip" data-cat="${escapeHtml(cat)}">${escapeHtml(cat)}</button>`)
+        .join("");
+
+      document.getElementById("categorySelect").innerHTML = cats
+        .map(cat => `<option value="${escapeHtml(cat)}">${escapeHtml(cat)}</option>`)
+        .join("");
+
+      updateFilterStyles();
+    }
+
+    async function loadBoardData({ background = false, silent = false } = {}) {
+      if (!currentBoardId) return;
+
+      if (isDemoMode()) {
+        const board = demoStore.boards.find(b => b.board_id === currentBoardId) || demoStore.boards[0];
+        if (!board) {
+          showToast("존재하지 않는 기관 보드입니다.");
+          navigateToHub(true);
+          return;
+        }
+        currentBoardId = board.board_id;
+        applyBoardMetaToUI(board);
+        allPosts = demoStore.posts.filter(p => p.board_id === currentBoardId);
+        renderBoard();
+        return;
+      }
+
+      try {
+        const json = await getFromAppsScript(`board=${encodeURIComponent(currentBoardId)}`);
+        if (!json.ok) {
+          if (json.notFound) {
+            showToast(json.error || "존재하지 않는 기관 보드입니다.");
+            navigateToHub(true);
+            return;
+          }
+          throw new Error(json.error || "보드 데이터를 불러오지 못했습니다.");
+        }
+        updateConnectionBadge("ok");
+        const nextItems = json.items || [];
+
+        if (background) {
+          const prevSig = allPosts.map(p => `${p.id}:${p.likes}:${(p.comments || []).length}`).join("|");
+          const nextSig = nextItems.map(p => `${p.id}:${p.likes}:${(p.comments || []).length}`).join("|");
+          if (prevSig !== nextSig) {
+            const prevIds = new Set(allPosts.map(p => p.id));
+            const newPostCount = nextItems.filter(p => !prevIds.has(p.id)).length;
+            pendingPosts = nextItems;
+            applyNewPostsLabel.textContent = newPostCount > 0
+              ? `새 카드 ${newPostCount}개가 올라왔습니다 · 눌러서 보기`
+              : `새 댓글·좋아요가 업데이트되었습니다 · 눌러서 반영`;
+            newPostsBar.classList.remove("hidden");
+          }
+          return;
+        }
+
+        if (json.board) applyBoardMetaToUI(json.board);
+        allPosts = nextItems;
+        pendingPosts = null;
+        newPostsBar.classList.add("hidden");
+        renderBoard();
+        if (!presentOverlay.classList.contains("hidden") && presentList[presentIdx]) {
+          renderPresentationSlide();
+        }
+        if (!silent) showToast("최신 보드를 불러왔습니다.");
+      } catch (err) {
+        console.error(err);
+        updateConnectionBadge("error");
+        if (!silent && !background) showToast(err.message || "불러오기 실패");
+      }
+    }
+
+    // 레이아웃(담벼락 vs 그리드) & 필터 UI
     function applyLayout(layout) {
       currentLayout = layout === "grid" ? "grid" : "masonry";
       safeStorageSet(LAYOUT_KEY, currentLayout);
@@ -606,7 +1829,7 @@
       boardEl.className = currentLayout === "masonry"
         ? "columns-1 sm:columns-2 lg:columns-3 gap-5"
         : "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 items-start";
-      renderBoard();
+      if (currentView === "board") renderBoard();
     }
 
     function updateFilterStyles() {
@@ -617,13 +1840,6 @@
           : "cat-chip px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-black text-white/75 border border-white/15 hover:border-white/50 hover:text-white transition-all cursor-pointer";
       });
 
-      topNavCategories.querySelectorAll(".top-cat-link").forEach(btn => {
-        const active = btn.dataset.cat === activeCategory;
-        btn.className = active
-          ? "top-cat-link px-3 py-1.5 rounded-lg text-sm font-black text-black bg-[#FFEE00] transition-all cursor-pointer"
-          : "top-cat-link px-3 py-1.5 rounded-lg text-sm font-bold text-white/65 hover:text-white hover:bg-white/10 transition-all cursor-pointer";
-      });
-
       mediaFilterChipsEl.querySelectorAll(".media-chip").forEach(btn => {
         const active = btn.dataset.media === activeMediaFilter;
         btn.className = active
@@ -632,67 +1848,28 @@
       });
     }
 
-    function initCategories() {
-      const list = ["전체", ...CATEGORIES];
-      chipsEl.innerHTML = list
-        .map(cat => `<button type="button" class="cat-chip" data-cat="${escapeHtml(cat)}">${escapeHtml(cat)}</button>`)
-        .join("");
-
-      topNavCategories.innerHTML = list
-        .map(cat => `<button type="button" class="top-cat-link" data-cat="${escapeHtml(cat)}">${escapeHtml(cat)}</button>`)
-        .join("");
-
-      document.getElementById("categorySelect").innerHTML = CATEGORIES
-        .map(cat => `<option value="${escapeHtml(cat)}">${escapeHtml(cat)}</option>`)
-        .join("");
-
-      const handleCatSelect = (e) => {
-        const btn = e.target.closest("[data-cat]");
-        if (!btn) return;
-        activeCategory = btn.dataset.cat;
-        updateFilterStyles();
-        renderBoard();
-      };
-      chipsEl.addEventListener("click", handleCatSelect);
-      topNavCategories.addEventListener("click", handleCatSelect);
-
-      document.getElementById("logoResetBtn").addEventListener("click", (e) => {
-        e.preventDefault();
-        activeCategory = "전체";
-        activeMediaFilter = "all";
-        searchInput.value = "";
-        updateFilterStyles();
-        renderBoard();
-        window.scrollTo({ top: 0, behavior: "smooth" });
-      });
-
-      mediaFilterChipsEl.addEventListener("click", (e) => {
-        const btn = e.target.closest(".media-chip");
-        if (!btn) return;
-        activeMediaFilter = btn.dataset.media;
-        updateFilterStyles();
-        renderBoard();
-      });
-
-      layoutToggleBtn.addEventListener("click", () => {
-        applyLayout(currentLayout === "masonry" ? "grid" : "masonry");
-        showToast(currentLayout === "masonry" ? "담벼락(메이슨리) 보기로 전환했습니다." : "정돈된 그리드 보기로 전환했습니다.");
-      });
-
+    chipsEl.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-cat]");
+      if (!btn) return;
+      activeCategory = btn.dataset.cat;
       updateFilterStyles();
-    }
+      renderBoard();
+    });
 
-    // 히어로 통계 업데이트
-    function updateStats() {
-      const total = allPosts.length;
-      const mediaCnt = allPosts.filter(p => (p.media_type && p.media_type !== "none") || sanitizeUrl(p.link_url)).length;
-      const commentCnt = allPosts.reduce((acc, p) => acc + ((p.comments && p.comments.length) || 0), 0);
-      statTotalPosts.textContent = total;
-      statMediaCount.textContent = mediaCnt;
-      statCommentCount.textContent = commentCnt;
-    }
+    mediaFilterChipsEl.addEventListener("click", (e) => {
+      const btn = e.target.closest(".media-chip");
+      if (!btn) return;
+      activeMediaFilter = btn.dataset.media;
+      updateFilterStyles();
+      renderBoard();
+    });
 
-    // 링크 파서 & 파일 감지
+    layoutToggleBtn.addEventListener("click", () => {
+      applyLayout(currentLayout === "masonry" ? "grid" : "masonry");
+      showToast(currentLayout === "masonry" ? "담벼락(메이슨리) 보기로 전환했습니다." : "정돈된 그리드 보기로 전환했습니다.");
+    });
+
+    // 미디어 파서 및 압축
     function parseYouTubeId(url) {
       const m = url.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
       return m ? m[1] : "";
@@ -726,13 +1903,8 @@
           img.onload = () => {
             let { width, height } = img;
             if (width > maxSize || height > maxSize) {
-              if (width > height) {
-                height = Math.round((height * maxSize) / width);
-                width = maxSize;
-              } else {
-                width = Math.round((width * maxSize) / height);
-                height = maxSize;
-              }
+              if (width > height) { height = Math.round((height * maxSize) / width); width = maxSize; }
+              else { width = Math.round((width * maxSize) / height); height = maxSize; }
             }
             const canvas = document.createElement("canvas");
             canvas.width = width;
@@ -777,8 +1949,6 @@
       });
     }
 
-    // 미디어 블록 렌더링 (SITERO 레퍼런스 프레임 스타일)
-    // 미디어 블록 렌더링 (쨍한 카드 위에서도 콘텐츠가 선명하도록 순수 블랙 프레임 적용)
     function renderMediaHtml(item, isPresent = false) {
       const parts = [];
       const type = item.media_type || "none";
@@ -788,7 +1958,9 @@
 
       if (type === "image") {
         const imgSrc = item.local_url || (fid ? `https://lh3.googleusercontent.com/d/${encodeURIComponent(fid)}=w1200` : "");
-        const fallback = fid ? `https://drive.google.com/thumbnail?id=${encodeURIComponent(fid)}&sz=w1200` : "https://placehold.co/800x500/000000/FFEE00?text=KISEBOARD+MEDIA";
+        const fallback = fid
+          ? `https://drive.google.com/thumbnail?id=${encodeURIComponent(fid)}&sz=w1200`
+          : "https://placehold.co/800x500/000000/FFEE00?text=KISEBOARD+MEDIA";
         if (imgSrc) {
           parts.push(`
             <div class="mt-4">
@@ -893,18 +2065,16 @@
           `);
         } else {
           parts.push(`
-            <a href="${escapeHtml(safeLink)}" target="_blank" rel="noopener" class="mt-4 flex items-center justify-between gap-2 px-4 py-2.5 rounded-xl bg-black hover:bg-neutral-800 text-white transition-all group">
+            <a href="${escapeHtml(safeLink)}" target="_blank" rel="noopener" class="mt-4 flex items-center justify-between gap-2 px-4 py-2.5 rounded-xl bg-black hover:bg-neutral-800 text-white transition-all">
               <span class="truncate font-mono text-xs font-bold text-[#FFEE00]">${escapeHtml(safeLink)}</span>
               <span class="text-xs font-black text-white flex-shrink-0">↗</span>
             </a>
           `);
         }
       }
-
       return parts.join("");
     }
 
-    // 인라인 댓글 영역 렌더링 (비비드 카드 위 고대비 블랙 UI)
     function renderCommentsDrawerHtml(item) {
       const comments = item.comments || [];
       const savedAuthor = safeStorageGet(AUTHOR_KEY, "");
@@ -932,9 +2102,14 @@
       `;
     }
 
-    // 메인 보드 렌더링 (01/02/03 번호 + 비비드 컬러 블록 + 솔리드 블랙 버튼)
     function renderBoard() {
-      updateStats();
+      const total = allPosts.length;
+      const mediaCnt = allPosts.filter(p => (p.media_type && p.media_type !== "none") || sanitizeUrl(p.link_url)).length;
+      const commentCnt = allPosts.reduce((acc, p) => acc + ((p.comments && p.comments.length) || 0), 0);
+      statTotalPosts.textContent = total;
+      statMediaCount.textContent = mediaCnt;
+      statCommentCount.textContent = commentCnt;
+
       const filtered = getFilteredPosts();
       postCountEl.textContent = filtered.length;
 
@@ -958,7 +2133,6 @@
 
         return `
           <article class="${spacingCls} rounded-[20px] border-2 p-5 sm:p-6 transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_18px_40px_rgba(255,255,255,0.12)] ${theme.card}" data-id="${escapeHtml(item.id)}">
-            <!-- 상단 넘버링 & 카테고리 헤더 (01 STRATEGY 스타일) -->
             <div class="flex items-start justify-between gap-2 mb-3.5 pb-3 border-b border-black/15">
               <div class="flex items-baseline gap-2 min-w-0">
                 <span class="font-mono text-lg sm:text-xl font-black tracking-tight text-black">${orderNum}</span>
@@ -969,14 +2143,11 @@
               <span class="font-mono text-[11px] font-bold text-black/65 flex-shrink-0 pt-1">${formatTime(item.created_at)}</span>
             </div>
 
-            <!-- 카드 제목 & 본문 (순수 블랙 고대비) -->
             ${item.title ? `<h3 class="text-[19px] font-black leading-snug tracking-[-0.025em] text-black mb-2 break-words">${escapeHtml(item.title)}</h3>` : ""}
             ${item.content ? `<p class="text-sm leading-[1.65] font-medium text-black/85 whitespace-pre-wrap break-words">${escapeHtml(item.content)}</p>` : ""}
 
-            <!-- 블랙 프레임 미디어 콘텐츠 -->
             ${renderMediaHtml(item, false)}
 
-            <!-- 카드 하단 작성자 & 솔리드 블랙 액션 바 -->
             <div class="flex items-center justify-between gap-2 mt-5 pt-3.5 border-t border-black/15">
               <div class="flex items-center gap-2 min-w-0">
                 <span class="w-6 h-6 rounded-md bg-black text-white text-[11px] font-black flex items-center justify-center flex-shrink-0">
@@ -994,7 +2165,7 @@
                   <span>💬</span>
                   <span>${comments.length}</span>
                 </button>
-                <button type="button" data-action="present" data-id="${escapeHtml(item.id)}" class="px-2.5 py-1.5 rounded-md bg-black text-white hover:bg-neutral-800 text-[11px] font-black transition-all" title="발표 모드로 크게 보기">확대 ↗</button>
+                <button type="button" data-action="present" data-id="${escapeHtml(item.id)}" class="px-2.5 py-1.5 rounded-md bg-black text-white hover:bg-neutral-800 text-[11px] font-black transition-all">확대 ↗</button>
                 <button type="button" data-action="delete" data-id="${escapeHtml(item.id)}" class="px-1.5 py-1 rounded text-[11px] font-bold text-black/55 hover:text-black transition-all">삭제</button>
               </div>
             </div>
@@ -1005,16 +2176,13 @@
       }).join("");
     }
 
-    // 발표 모드 제어
+    // =========================================================================
+    // 발표 모드 (프레젠테이션 오버레이)
+    // =========================================================================
     function openPresentation(startPostId = null) {
       presentList = getFilteredPosts();
       if (presentList.length === 0) { showToast("발표할 카드가 없습니다."); return; }
-      if (startPostId) {
-        const idx = presentList.findIndex(p => p.id === startPostId);
-        presentIdx = idx >= 0 ? idx : 0;
-      } else {
-        presentIdx = 0;
-      }
+      presentIdx = startPostId ? Math.max(0, presentList.findIndex(p => p.id === startPostId)) : 0;
       document.getElementById("presentCommentAuthor").value = safeStorageGet(AUTHOR_KEY, "");
       presentOverlay.classList.remove("hidden");
       presentOverlay.classList.add("flex");
@@ -1040,7 +2208,7 @@
       const theme = CARD_THEMES[item.color] || CARD_THEMES.white;
 
       presentIndexBadge.textContent = `${String(presentIdx + 1).padStart(2, "0")} / ${String(presentList.length).padStart(2, "0")}`;
-      presentFilterInfo.textContent = `[ ${activeCategory} · ${activeMediaFilter === "all" ? "ALL" : activeMediaFilter.toUpperCase()} ]`;
+      presentFilterInfo.textContent = `[ ${(currentBoardMeta && currentBoardMeta.org_name) || ""} · ${activeCategory} ]`;
 
       presentCardPanel.className = `rounded-[22px] p-6 sm:p-9 overflow-y-auto flex flex-col border-2 ${theme.card}`;
       presentCardPanel.innerHTML = `
@@ -1087,31 +2255,9 @@
       }
     }
 
-    // Apps Script 응답 파서 (HTML 로그인 페이지 등 오류 원인을 정확히 안내)
-    async function parseAppsScriptResponse(res) {
-      const rawText = await res.text();
-      try {
-        return JSON.parse(rawText);
-      } catch {
-        if (rawText.includes("accounts.google.com") || rawText.includes("ServiceLogin") || rawText.includes("<html") || rawText.includes("<!DOCTYPE")) {
-          throw new Error("구글 권한 오류: Apps Script 배포에서 액세스 권한을 [모든 사용자]로 설정하고 [새 버전]으로 재배포해 주세요.");
-        }
-        throw new Error("서버 응답을 해석할 수 없습니다. API_URL이 '/exec'로 끝나는 웹 앱 주소인지 확인해 주세요.");
-      }
-    }
-
-    // Apps Script POST 헬퍼 (CORS 회피용 text/plain)
-    async function postToAppsScript(payload) {
-      const res = await fetch(CLEAN_API_URL, {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify(payload),
-        redirect: "follow"
-      });
-      return await parseAppsScriptResponse(res);
-    }
-
-    // 좋아요 / 댓글 등록 / 삭제 로직
+    // =========================================================================
+    // 게시글/댓글/좋아요 인터랙션 핸들러
+    // =========================================================================
     async function handleLike(postId) {
       if (likedIds.has(postId)) { showToast("이미 좋아요를 누른 카드입니다."); return; }
       likedIds.add(postId);
@@ -1123,7 +2269,7 @@
       if (!presentOverlay.classList.contains("hidden") && presentList[presentIdx] && presentList[presentIdx].id === postId) {
         renderPresentationSide(target);
       }
-      if (!IS_DEMO) {
+      if (!isDemoMode()) {
         try { await postToAppsScript({ action: "like", id: postId }); } catch (err) { console.error(err); }
       }
     }
@@ -1134,7 +2280,7 @@
       if (!target.comments) target.comments = [];
       safeStorageSet(AUTHOR_KEY, author);
 
-      if (IS_DEMO) {
+      if (isDemoMode()) {
         target.comments.push({
           comment_id: "c_demo_" + Date.now(),
           post_id: postId,
@@ -1158,20 +2304,19 @@
     }
 
     function handleDeleteComment(postId, commentId) {
-      openPinDialog("댓글 삭제", "이 댓글을 삭제하려면 관리자 비밀번호를 입력하세요.", async (pin) => {
+      requireAdminPin("댓글 삭제", "이 댓글을 삭제하려면 관리자 비밀번호를 입력하세요.", async (pin) => {
         const target = allPosts.find(p => p.id === postId);
         if (!target || !target.comments) return;
 
-        if (IS_DEMO) {
-          if (pin !== "1234") { showToast("미리보기 기본 비밀번호는 1234입니다."); return; }
+        if (isDemoMode()) {
           target.comments = target.comments.filter(c => c.comment_id !== commentId);
         } else {
           try {
             const res = await postToAppsScript({ action: "delete_comment", commentId, pin });
             if (!res.ok) { showToast(res.error || "댓글 삭제 실패"); return; }
             target.comments = target.comments.filter(c => c.comment_id !== commentId);
-          } catch {
-            showToast("댓글 삭제 중 오류가 발생했습니다.");
+          } catch (err) {
+            showToast(err.message || "댓글 삭제 중 오류가 발생했습니다.");
             return;
           }
         }
@@ -1184,9 +2329,9 @@
     }
 
     function handleDeletePost(postId) {
-      openPinDialog("카드 삭제", "이 카드와 연결된 댓글을 삭제하려면 관리자 비밀번호를 입력하세요.", async (pin) => {
-        if (IS_DEMO) {
-          if (pin !== "1234") { showToast("미리보기 기본 비밀번호는 1234입니다."); return; }
+      requireAdminPin("카드 삭제", "이 카드와 연결된 댓글을 삭제하려면 관리자 비밀번호를 입력하세요.", async (pin) => {
+        if (isDemoMode()) {
+          demoStore.posts = demoStore.posts.filter(p => p.id !== postId);
           allPosts = allPosts.filter(p => p.id !== postId);
           openCommentPostIds.delete(postId);
           renderBoard();
@@ -1200,130 +2345,10 @@
           openCommentPostIds.delete(postId);
           renderBoard();
           showToast("카드가 삭제되었습니다.");
-        } catch {
-          showToast("삭제 중 오류가 발생했습니다.");
+        } catch (err) {
+          showToast(err.message || "삭제 중 오류가 발생했습니다.");
         }
       });
-    }
-
-    // 데이터 불러오기 (비비드 4색 리듬: 마젠타 → 오렌지 → 옐로우 → 화이트 샘플)
-    async function loadPosts({ background = false, silent = false } = {}) {
-      if (IS_DEMO) {
-        if (allPosts.length === 0) {
-          allPosts = [
-            {
-              id: "demo_1",
-              created_at: new Date().toISOString(),
-              author: "진행자",
-              category: CATEGORIES[0],
-              title: "블랙 캔버스 + 비비드 네온 컬러 블록 보드",
-              content: "완전한 블랙 바탕 위에 핫 마젠타·네온 오렌지·일렉트릭 옐로우·화이트 카드를 배치했습니다. 사진과 영상은 블랙 프레임으로 감싸져 대형 스크린에서도 선명하게 보입니다.",
-              media_type: "image",
-              file_id: "",
-              file_name: "kiseboard_vivid_preview.png",
-              file_size: 184000,
-              local_url: "https://placehold.co/800x480/000000/FF00E5?text=01+KISEBOARD+VIVID",
-              link_url: "",
-              color: "lavender",
-              likes: 8,
-              comments: [
-                {
-                  comment_id: "c_demo_1",
-                  post_id: "demo_1",
-                  created_at: new Date(Date.now() - 90000).toISOString(),
-                  author: "서연",
-                  content: "빔프로젝터에 띄웠을 때 집중도가 엄청 높을 것 같아요! 컬러가 진짜 시원하네요."
-                }
-              ]
-            },
-            {
-              id: "demo_2",
-              created_at: new Date(Date.now() - 420000).toISOString(),
-              author: "김민수",
-              category: CATEGORIES[2],
-              title: "워크숍 발표 자료 & 음원 첨부 예시",
-              content: "PDF, HWP, PPT 문서나 MP3 음악, 20MB 이하 MP4 영상을 끌어다 놓으면 구글 드라이브에 자동 저장되고 블랙 카드 안에서 깔끔하게 재생·다운로드됩니다.",
-              media_type: "file",
-              file_id: "",
-              file_name: "KISE_브랜드_가이드_v2.pdf",
-              file_size: 3120000,
-              local_url: "#",
-              link_url: "",
-              color: "peach",
-              likes: 5,
-              comments: []
-            },
-            {
-              id: "demo_3",
-              created_at: new Date(Date.now() - 1200000).toISOString(),
-              author: "지훈",
-              category: CATEGORIES[1],
-              title: "유튜브 · 드라이브 링크 자동 임베드",
-              content: "용량이 큰 영상은 유튜브나 구글 드라이브 링크만 붙여넣으세요. 카드 안에서 바로 재생되고 일반 링크도 선명한 블랙 버튼으로 정리됩니다.",
-              media_type: "none",
-              file_id: "",
-              file_name: "",
-              file_size: 0,
-              link_url: "https://sitero.co.kr",
-              color: "lemon",
-              likes: 4,
-              comments: []
-            },
-            {
-              id: "demo_4",
-              created_at: new Date(Date.now() - 2500000).toISOString(),
-              author: "하은",
-              category: CATEGORIES[3],
-              title: "로그인 없이 QR로 남기는 오늘의 한마디",
-              content: "화이트 카드와 네온 컬러 카드가 어우러져서 전체 보드가 하나의 전시회 포스터처럼 보여요. 발표 모드에서도 카드 컬러가 그대로 살아납니다!",
-              media_type: "none",
-              file_id: "",
-              file_name: "",
-              file_size: 0,
-              link_url: "",
-              color: "white",
-              likes: 3,
-              comments: []
-            }
-          ];
-        }
-        renderBoard();
-        return;
-      }
-
-      try {
-        const res = await fetch(CLEAN_API_URL, { method: "GET", redirect: "follow" });
-        const json = await parseAppsScriptResponse(res);
-        if (!json.ok) throw new Error(json.error || "불러오기 실패");
-        const nextItems = json.items || [];
-
-        if (background) {
-          const prevSig = allPosts.map(p => `${p.id}:${p.likes}:${(p.comments || []).length}`).join("|");
-          const nextSig = nextItems.map(p => `${p.id}:${p.likes}:${(p.comments || []).length}`).join("|");
-          if (prevSig !== nextSig) {
-            const prevIds = new Set(allPosts.map(p => p.id));
-            const newPostCount = nextItems.filter(p => !prevIds.has(p.id)).length;
-            pendingPosts = nextItems;
-            applyNewPostsLabel.textContent = newPostCount > 0
-              ? `새 카드 ${newPostCount}개가 올라왔습니다 · 눌러서 보기`
-              : `새 댓글·좋아요가 업데이트되었습니다 · 눌러서 반영`;
-            newPostsBar.classList.remove("hidden");
-          }
-          return;
-        }
-
-        allPosts = nextItems;
-        pendingPosts = null;
-        newPostsBar.classList.add("hidden");
-        renderBoard();
-        if (!presentOverlay.classList.contains("hidden") && presentList[presentIdx]) {
-          renderPresentationSlide();
-        }
-        if (!silent) showToast("최신 보드를 불러왔습니다.");
-      } catch (err) {
-        console.error(err);
-        if (!silent && !background) showToast(err.message || "불러오기에 실패했습니다. API URL과 배포 권한을 확인해 주세요.");
-      }
     }
 
     document.getElementById("applyNewPostsBtn").addEventListener("click", () => {
@@ -1336,7 +2361,6 @@
       }
     });
 
-    // 보드 클릭/제출 이벤트 위임
     boardEl.addEventListener("click", async (e) => {
       const imgWrap = e.target.closest(".card-img-wrap");
       if (imgWrap) {
@@ -1377,7 +2401,7 @@
       finally { submitBtn.disabled = false; submitBtn.textContent = "등록"; }
     });
 
-    // 발표 모드 이벤트
+    // 발표 모드 컨트롤
     document.getElementById("openPresentBtn").addEventListener("click", () => openPresentation(null));
     document.getElementById("pCloseBtn").addEventListener("click", closePresentation);
     document.getElementById("pPrevBtn").addEventListener("click", () => { presentIdx--; renderPresentationSlide(); });
@@ -1390,12 +2414,7 @@
       renderPresentationSlide();
       showToast(`🎲 ${presentList[presentIdx].author}님의 카드가 뽑혔습니다!`);
     });
-
-    // 발표 모드 내 좋아요 / 이미지 확대 / 댓글 삭제 / 댓글 작성
-    presentLikeBtn.addEventListener("click", () => {
-      if (presentList[presentIdx]) handleLike(presentList[presentIdx].id);
-    });
-
+    presentLikeBtn.addEventListener("click", () => { if (presentList[presentIdx]) handleLike(presentList[presentIdx].id); });
     presentCardPanel.addEventListener("click", (e) => {
       const imgWrap = e.target.closest(".card-img-wrap");
       if (imgWrap) {
@@ -1404,21 +2423,18 @@
         lightbox.classList.add("flex");
       }
     });
-
     presentCommentsList.addEventListener("click", (e) => {
       const btn = e.target.closest("button[data-action='delete-comment']");
       if (btn) handleDeleteComment(btn.dataset.postId, btn.dataset.commentId);
     });
-
     document.getElementById("presentCommentForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const item = presentList[presentIdx];
       if (!item) return;
-      const authorEl = document.getElementById("presentCommentAuthor");
+      const author = document.getElementById("presentCommentAuthor").value.trim();
       const textEl = document.getElementById("presentCommentText");
-      const submitBtn = document.getElementById("presentCommentSubmit");
-      const author = authorEl.value.trim();
       const content = textEl.value.trim();
+      const submitBtn = document.getElementById("presentCommentSubmit");
       if (!author || !content) return;
 
       submitBtn.disabled = true;
@@ -1426,47 +2442,33 @@
       try {
         const ok = await handleAddComment(item.id, author, content);
         if (ok) textEl.value = "";
-      } catch {
-        showToast("댓글 등록에 실패했습니다.");
-      } finally {
-        submitBtn.disabled = false;
-        submitBtn.textContent = "댓글 등록";
-      }
+      } catch { showToast("댓글 등록에 실패했습니다."); }
+      finally { submitBtn.disabled = false; submitBtn.textContent = "댓글 등록"; }
     });
 
-    // 전역 키보드 단축키 (발표 모드 화살표 이동 및 ESC 닫기)
+    // 전역 키보드 단축키
     window.addEventListener("keydown", (e) => {
       const tag = (document.activeElement && document.activeElement.tagName || "").toLowerCase();
       const typing = tag === "input" || tag === "textarea";
-
       if (e.key === "Escape") {
-        if (!lightbox.classList.contains("hidden")) {
-          lightbox.classList.add("hidden");
-          lightbox.classList.remove("flex");
-        } else if (!pinModal.classList.contains("hidden")) {
-          closePinDialog();
-        } else if (!writeModal.classList.contains("hidden")) {
-          closeWriteModal();
-        } else if (!qrModal.classList.contains("hidden")) {
-          closeQrModal();
-        } else if (!presentOverlay.classList.contains("hidden")) {
-          closePresentation();
-        }
+        if (!lightbox.classList.contains("hidden")) { lightbox.classList.add("hidden"); lightbox.classList.remove("flex"); }
+        else if (!pinModal.classList.contains("hidden")) closePinDialog();
+        else if (!diagModal.classList.contains("hidden")) closeDiagModal();
+        else if (!boardFormModal.classList.contains("hidden")) closeBoardFormModal();
+        else if (!writeModal.classList.contains("hidden")) closeWriteModal();
+        else if (!qrModal.classList.contains("hidden")) closeQrModal();
+        else if (!presentOverlay.classList.contains("hidden")) closePresentation();
         return;
       }
-
       if (!presentOverlay.classList.contains("hidden") && !typing) {
-        if (e.key === "ArrowRight") {
-          presentIdx++;
-          renderPresentationSlide();
-        } else if (e.key === "ArrowLeft") {
-          presentIdx--;
-          renderPresentationSlide();
-        }
+        if (e.key === "ArrowRight") { presentIdx++; renderPresentationSlide(); }
+        else if (e.key === "ArrowLeft") { presentIdx--; renderPresentationSlide(); }
       }
     });
 
-    // 파일 첨부 (클릭 선택 / 드래그 앤 드롭 / Ctrl+V 붙여넣기)
+    // =========================================================================
+    // 새 카드 작성 & 미디어 파일 첨부
+    // =========================================================================
     const uploadTrigger = document.getElementById("uploadTrigger");
     const fileInput = document.getElementById("fileInput");
     const fileStatus = document.getElementById("fileStatus");
@@ -1478,21 +2480,16 @@
       if (!file) return;
       const mediaType = detectMediaType(file);
       const maxBytes = MAX_FILE_MB * 1024 * 1024;
-
       if (mediaType !== "image" && file.size > maxBytes) {
         showToast(`파일 크기가 ${MAX_FILE_MB}MB를 초과합니다. 드라이브나 유튜브에 올린 뒤 링크 칸에 붙여넣어 주세요.`);
         fileInput.value = "";
         return;
       }
-
       fileStatus.textContent = "파일을 준비하는 중...";
       try {
         if (mediaType === "image") {
           const imgRes = await compressImageToBase64(file);
-          if (imgRes.size > maxBytes) {
-            showToast(`압축 후에도 ${MAX_FILE_MB}MB를 초과합니다.`);
-            return;
-          }
+          if (imgRes.size > maxBytes) { showToast(`압축 후에도 ${MAX_FILE_MB}MB를 초과합니다.`); return; }
           stagedFile = {
             mediaType: "image",
             fileName: file.name || "pasted_image.jpg",
@@ -1513,7 +2510,6 @@
             fileBase64: base64,
             localUrl: objUrl
           };
-
           if (mediaType === "video") {
             previewContent.innerHTML = `<video controls playsinline src="${objUrl}" class="w-full max-h-52 rounded-lg bg-black"></video>`;
           } else if (mediaType === "audio") {
@@ -1530,7 +2526,6 @@
             `;
           }
         }
-
         const typeLabel = { image: "이미지", video: "영상", audio: "음악", file: "파일" }[stagedFile.mediaType];
         previewMetaText.textContent = `[${typeLabel}] ${stagedFile.fileName} (${formatBytes(stagedFile.fileSize)})`;
         previewBox.classList.remove("hidden");
@@ -1553,23 +2548,13 @@
     uploadTrigger.addEventListener("click", () => fileInput.click());
     fileInput.addEventListener("change", (e) => handleSelectedFile(e.target.files[0]));
     document.getElementById("removeFileBtn").addEventListener("click", clearStagedFile);
-
-    uploadTrigger.addEventListener("dragover", (e) => {
-      e.preventDefault();
-      uploadTrigger.classList.add("border-[#FF00E5]", "bg-[#FF00E5]/15");
-    });
-    uploadTrigger.addEventListener("dragleave", () => {
-      uploadTrigger.classList.remove("border-[#FF00E5]", "bg-[#FF00E5]/15");
-    });
+    uploadTrigger.addEventListener("dragover", (e) => { e.preventDefault(); uploadTrigger.classList.add("border-[#FF00E5]", "bg-[#FF00E5]/15"); });
+    uploadTrigger.addEventListener("dragleave", () => uploadTrigger.classList.remove("border-[#FF00E5]", "bg-[#FF00E5]/15"));
     uploadTrigger.addEventListener("drop", (e) => {
       e.preventDefault();
       uploadTrigger.classList.remove("border-[#FF00E5]", "bg-[#FF00E5]/15");
-      if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-        handleSelectedFile(e.dataTransfer.files[0]);
-      }
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) handleSelectedFile(e.dataTransfer.files[0]);
     });
-
-    // 작성 모달이 열려 있을 때 Ctrl+V 붙여넣기로 파일 첨부
     window.addEventListener("paste", (e) => {
       if (writeModal.classList.contains("hidden")) return;
       const items = e.clipboardData && e.clipboardData.items;
@@ -1577,16 +2562,11 @@
       for (const it of items) {
         if (it.kind === "file") {
           const f = it.getAsFile();
-          if (f) {
-            handleSelectedFile(f);
-            showToast("붙여넣은 파일을 첨부했습니다.");
-            break;
-          }
+          if (f) { handleSelectedFile(f); showToast("붙여넣은 파일을 첨부했습니다."); break; }
         }
       }
     });
 
-    // 카드 컬러 팔레트 선택
     document.getElementById("colorPalette").addEventListener("click", (e) => {
       const sw = e.target.closest(".swatch");
       if (!sw) return;
@@ -1601,27 +2581,32 @@
       });
     });
 
-    // 글쓰기 모달 열기/닫기
     function openWriteModal() {
+      if (currentBoardMeta && currentBoardMeta.status === "locked") {
+        showToast("업로드가 마감된 보드입니다.");
+        return;
+      }
       const savedAuthor = safeStorageGet(AUTHOR_KEY, "");
       if (savedAuthor) document.getElementById("authorInput").value = savedAuthor;
+      formErrorBox.classList.add("hidden");
+      formErrorBox.textContent = "";
       writeModal.classList.remove("hidden");
       writeModal.classList.add("flex");
     }
-
     function closeWriteModal() {
       writeModal.classList.add("hidden");
       writeModal.classList.remove("flex");
     }
-
-    document.getElementById("openWriteBtn").addEventListener("click", openWriteModal);
-    document.getElementById("headerWriteBtn").addEventListener("click", openWriteModal);
+    openWriteBtn.addEventListener("click", openWriteModal);
+    headerWriteBtn.addEventListener("click", openWriteModal);
     document.getElementById("closeWriteBtn").addEventListener("click", closeWriteModal);
     writeModal.addEventListener("click", (e) => { if (e.target === writeModal) closeWriteModal(); });
 
-    // 새 카드 제출
     document.getElementById("postForm").addEventListener("submit", async (e) => {
       e.preventDefault();
+      formErrorBox.classList.add("hidden");
+      formErrorBox.textContent = "";
+
       const author = document.getElementById("authorInput").value.trim();
       const category = document.getElementById("categorySelect").value;
       const title = document.getElementById("titleInput").value.trim();
@@ -1630,14 +2615,8 @@
       const linkUrl = rawLinkUrl ? sanitizeUrl(rawLinkUrl) : "";
 
       if (!author) { showToast("이름을 입력해 주세요."); return; }
-      if (!content && !stagedFile && !rawLinkUrl) {
-        showToast("내용, 파일, 링크 중 하나는 입력해 주세요.");
-        return;
-      }
-      if (rawLinkUrl && !linkUrl) {
-        showToast("올바른 웹 링크 형식이 아닙니다. (예: https://...)");
-        return;
-      }
+      if (!content && !stagedFile && !rawLinkUrl) { showToast("내용, 파일, 링크 중 하나는 입력해 주세요."); return; }
+      if (rawLinkUrl && !linkUrl) { showToast("올바른 웹 링크 형식이 아닙니다. (예: https://...)"); return; }
 
       safeStorageSet(AUTHOR_KEY, author);
       const submitBtn = document.getElementById("submitBtn");
@@ -1645,9 +2624,10 @@
       submitBtn.textContent = stagedFile ? "파일 업로드 중... (용량에 따라 수 초 소요)" : "올리는 중...";
 
       try {
-        if (IS_DEMO) {
-          allPosts.unshift({
+        if (isDemoMode()) {
+          const newItem = {
             id: "demo_" + Date.now(),
+            board_id: currentBoardId,
             created_at: new Date().toISOString(),
             author,
             category,
@@ -1662,9 +2642,20 @@
             color: selectedColor,
             likes: 0,
             comments: []
-          });
+          };
+          demoStore.posts.unshift(newItem);
+          allPosts.unshift(newItem);
         } else {
-          const payload = { action: "create", author, category, title, content, linkUrl, color: selectedColor };
+          const payload = {
+            action: "create",
+            boardId: currentBoardId,
+            author,
+            category,
+            title,
+            content,
+            linkUrl,
+            color: selectedColor
+          };
           if (stagedFile) {
             payload.mediaType = stagedFile.mediaType;
             payload.fileName = stagedFile.fileName;
@@ -1673,6 +2664,7 @@
           }
           const res = await postToAppsScript(payload);
           if (!res.ok) throw new Error(res.error || "등록 실패");
+          updateConnectionBadge("ok");
           allPosts.unshift(res.item);
         }
 
@@ -1681,24 +2673,30 @@
         document.getElementById("linkInput").value = "";
         clearStagedFile();
         closeWriteModal();
-
         renderBoard();
         showToast("보드에 카드가 등록되었습니다!");
       } catch (err) {
         console.error(err);
-        showToast(err.message || "업로드에 실패했습니다. 파일 크기(20MB 이하)와 배포 설정을 확인해 주세요.");
+        updateConnectionBadge("error");
+        const msg = (err && err.message) || "업로드에 실패했습니다.";
+        formErrorBox.textContent = "등록 실패: " + msg;
+        formErrorBox.classList.remove("hidden");
+        showToast(msg);
       } finally {
         submitBtn.disabled = false;
         submitBtn.textContent = "보드에 등록하기 ↗";
       }
     });
 
-    // QR 공유 모달 (고해상도 둥근 도트 + 비비드 포스터 캔버스 렌더러)
+    // =========================================================================
+    // 기관별 맞춤형 스타일리시 QR 포스터 렌더러 (3중 폴백)
+    // =========================================================================
     const qrBox = document.getElementById("qrBox");
     const qrUrlInput = document.getElementById("qrUrlInput");
     const qrHelpText = document.getElementById("qrHelpText");
     const qrThemePicker = document.getElementById("qrThemePicker");
     let currentQrTheme = "yellow";
+    let currentQrOrgLabel = NAV_BRAND;
 
     const QR_POSTER_THEMES = {
       yellow: {
@@ -1706,7 +2704,7 @@
         pillBg: "#000000", pillText: "#FFEE00",
         dotColor: "#0A0A0C", eyeOuter: "#0A0A0C", eyeInner: "#FF3B00",
         badgeBg: "#0A0A0C", badgeText: "#FFEE00",
-        footerSub: "rgba(0,0,0,0.62)", btnActive: "bg-[#FFEE00] text-black"
+        footerSub: "rgba(0,0,0,0.65)", btnActive: "bg-[#FFEE00] text-black"
       },
       magenta: {
         outerBg: "#FF00E5", outerStroke: "#FF00E5", headerText: "#000000",
@@ -1727,11 +2725,10 @@
         pillBg: "#FFEE00", pillText: "#000000",
         dotColor: "#0A0A0C", eyeOuter: "#0A0A0C", eyeInner: "#FF00E5",
         badgeBg: "#0A0A0C", badgeText: "#FFEE00",
-        footerSub: "rgba(255,255,255,0.6)", btnActive: "bg-white text-black"
+        footerSub: "rgba(255,255,255,0.62)", btnActive: "bg-white text-black"
       }
     };
 
-    // 캔버스 둥근 사각형 경로 헬퍼
     function drawRoundRectPath(ctx, x, y, w, h, r) {
       const radius = Math.min(r, w / 2, h / 2);
       ctx.beginPath();
@@ -1743,7 +2740,6 @@
       ctx.closePath();
     }
 
-    // QR 포스터 테마 선택 버튼 스타일 갱신
     function updateQrThemeButtons() {
       qrThemePicker.querySelectorAll(".qr-theme-btn").forEach(btn => {
         const key = btn.dataset.qrTheme;
@@ -1755,28 +2751,19 @@
       });
     }
 
-    // 1차(qrcode-generator) → 2차(qrcodejs) 순으로 안정적인 QR 매트릭스 생성
     function buildQrMatrix(text, preferHighEc) {
-      // 1차: qrcode-generator (공개 표준 API, URL 길이 제한 오류 없음)
+      const encoded = encodeURI(text);
       if (typeof window.qrcode === "function") {
         const levels = preferHighEc ? ["H", "M", "L"] : ["M", "L"];
         for (const lv of levels) {
           try {
             const qr = window.qrcode(0, lv);
-            qr.addData(text);
+            qr.addData(encoded);
             qr.make();
-            return {
-              count: qr.getModuleCount(),
-              isDark: (r, c) => qr.isDark(r, c),
-              highEc: lv === "H"
-            };
-          } catch (e) {
-            console.warn("qrcode-generator retry:", lv, e);
-          }
+            return { count: qr.getModuleCount(), isDark: (r, c) => qr.isDark(r, c), highEc: lv === "H" };
+          } catch (e) { console.warn("qrcode-generator retry:", lv, e); }
         }
       }
-
-      // 2차: qrcodejs 폴백
       if (typeof window.QRCode !== "undefined") {
         const levels = preferHighEc
           ? [window.QRCode.CorrectLevel.H, window.QRCode.CorrectLevel.M, window.QRCode.CorrectLevel.L]
@@ -1784,33 +2771,45 @@
         for (const lv of levels) {
           try {
             const scratch = document.createElement("div");
-            const inst = new window.QRCode(scratch, { text, width: 256, height: 256, correctLevel: lv });
+            const inst = new window.QRCode(scratch, { text: encoded, width: 256, height: 256, correctLevel: lv });
             if (inst && inst._oQRCode && typeof inst._oQRCode.getModuleCount === "function") {
               const model = inst._oQRCode;
-              return {
-                count: model.getModuleCount(),
-                isDark: (r, c) => model.isDark(r, c),
-                highEc: lv === window.QRCode.CorrectLevel.H
-              };
+              return { count: model.getModuleCount(), isDark: (r, c) => model.isDark(r, c), highEc: lv === window.QRCode.CorrectLevel.H };
             }
-          } catch (e) {
-            console.warn("qrcodejs retry:", e);
-          }
+          } catch (e) { console.warn("qrcodejs retry:", e); }
         }
       }
-
       return null;
     }
 
     function renderQr(url) {
       qrBox.innerHTML = "";
       const theme = QR_POSTER_THEMES[currentQrTheme] || QR_POSTER_THEMES.yellow;
-      const safeUrl = String(url || "").trim() || window.location.href;
+      const safeUrl = String(url || DEFAULT_PUBLIC_URL).trim();
       const preferHighEc = safeUrl.length <= 120;
       const matrix = buildQrMatrix(safeUrl, preferHighEc);
       const useCenterBadge = Boolean(matrix && matrix.highEc && preferHighEc);
+      const headerLabel = currentQrOrgLabel || NAV_BRAND;
 
-      // 고해상도 포스터 캔버스 (720 x 880)
+      if (!matrix) {
+        const cleanUrl = safeUrl.replace(/^https?:\/\//i, "").replace(/\/$/, "");
+        const qrImgSrc = `https://api.qrserver.com/v1/create-qr-code/?size=420x420&margin=10&data=${encodeURIComponent(safeUrl)}`;
+        qrBox.innerHTML = `
+          <div class="w-[265px] rounded-2xl p-4 shadow-2xl border-2 text-center" style="background:${theme.outerBg}; border-color:${theme.outerStroke}; color:${theme.headerText};">
+            <div class="flex items-center justify-between mb-3 px-1 gap-2">
+              <span class="font-black text-sm truncate">${escapeHtml(headerLabel)}</span>
+              <span class="px-2 py-0.5 rounded font-mono text-[10px] font-black flex-shrink-0" style="background:${theme.pillBg}; color:${theme.pillText};">LIVE QR</span>
+            </div>
+            <div class="bg-white rounded-2xl p-3">
+              <img src="${qrImgSrc}" alt="QR 코드" class="w-full h-auto rounded-lg block" />
+            </div>
+            <div class="mt-3 font-black text-xs">카메라로 스캔해서 바로 참여하세요</div>
+            <div class="mt-0.5 font-mono text-[10px] truncate opacity-75">${escapeHtml(cleanUrl)}</div>
+          </div>
+        `;
+        return;
+      }
+
       const W = 720;
       const H = 880;
       const canvas = document.createElement("canvas");
@@ -1819,7 +2818,6 @@
       canvas.className = "w-[255px] sm:w-[275px] h-auto rounded-2xl shadow-2xl transition-transform duration-200 group-hover:scale-[1.02]";
       const ctx = canvas.getContext("2d");
 
-      // 1) 포스터 외곽 컬러 블록
       drawRoundRectPath(ctx, 4, 4, W - 8, H - 8, 44);
       ctx.fillStyle = theme.outerBg;
       ctx.fill();
@@ -1827,7 +2825,7 @@
       ctx.strokeStyle = theme.outerStroke;
       ctx.stroke();
 
-      // 2) 상단 브랜드 헤더 (KISEBOARD + LIVE QR 배지)
+      // 상단 기관명 + LIVE QR 배지
       ctx.save();
       ctx.translate(68, 78);
       ctx.rotate(0.22);
@@ -1836,11 +2834,12 @@
       ctx.fill();
       ctx.restore();
 
+      const clippedOrg = headerLabel.length > 14 ? headerLabel.slice(0, 13) + "…" : headerLabel;
       ctx.fillStyle = theme.headerText;
-      ctx.font = '900 34px "Inter", "Noto Sans KR", sans-serif';
+      ctx.font = '900 30px "Noto Sans KR", "Inter", sans-serif';
       ctx.textAlign = "left";
       ctx.textBaseline = "middle";
-      ctx.fillText(NAV_BRAND, 96, 80);
+      ctx.fillText(clippedOrg, 96, 80);
 
       drawRoundRectPath(ctx, W - 188, 56, 132, 46, 12);
       ctx.fillStyle = theme.pillBg;
@@ -1850,108 +2849,73 @@
       ctx.textAlign = "center";
       ctx.fillText("LIVE QR", W - 122, 80);
 
-      // 3) 스캔 인식률을 극대화하는 순백 화이트 내부 프레임
-      const boxX = 56;
-      const boxY = 132;
-      const boxSize = W - 112; // 608px
+      // 화이트 내부 QR 프레임
+      const boxX = 56, boxY = 132, boxSize = W - 112;
       drawRoundRectPath(ctx, boxX, boxY, boxSize, boxSize, 36);
       ctx.fillStyle = "#FFFFFF";
       ctx.fill();
 
       const quiet = 42;
-      const qrX = boxX + quiet;
-      const qrY = boxY + quiet;
-      const qrSize = boxSize - quiet * 2; // 524px
+      const qrX = boxX + quiet, qrY = boxY + quiet, qrSize = boxSize - quiet * 2;
+      const count = matrix.count;
+      const cell = qrSize / count;
+      const center = (count - 1) / 2;
+      const cutoutHalf = useCenterBadge ? count * 0.125 : 0;
 
-      if (matrix) {
-        const count = matrix.count;
-        const cell = qrSize / count;
-        const center = (count - 1) / 2;
-        const cutoutHalf = useCenterBadge ? count * 0.125 : 0;
+      const isFinderZone = (r, c) =>
+        (r < 7 && c < 7) || (r < 7 && c >= count - 7) || (r >= count - 7 && c < 7);
+      const isCenterCutout = (r, c) =>
+        useCenterBadge && Math.abs(r - center) < cutoutHalf && Math.abs(c - center) < cutoutHalf;
 
-        const isFinderZone = (r, c) =>
-          (r < 7 && c < 7) ||
-          (r < 7 && c >= count - 7) ||
-          (r >= count - 7 && c < 7);
+      ctx.fillStyle = theme.dotColor;
+      const dotSize = cell * 0.86;
+      const dotOffset = (cell - dotSize) / 2;
+      const dotRadius = dotSize * 0.42;
 
-        const isCenterCutout = (r, c) =>
-          useCenterBadge && Math.abs(r - center) < cutoutHalf && Math.abs(c - center) < cutoutHalf;
-
-        // 3-1) 데이터 모듈을 부드러운 둥근 도트 스타일로 렌더링
-        ctx.fillStyle = theme.dotColor;
-        const dotSize = cell * 0.86;
-        const dotOffset = (cell - dotSize) / 2;
-        const dotRadius = dotSize * 0.42;
-
-        for (let r = 0; r < count; r++) {
-          for (let c = 0; c < count; c++) {
-            if (!matrix.isDark(r, c)) continue;
-            if (isFinderZone(r, c) || isCenterCutout(r, c)) continue;
-            drawRoundRectPath(
-              ctx,
-              qrX + c * cell + dotOffset,
-              qrY + r * cell + dotOffset,
-              dotSize,
-              dotSize,
-              dotRadius
-            );
-            ctx.fill();
-          }
+      for (let r = 0; r < count; r++) {
+        for (let c = 0; c < count; c++) {
+          if (!matrix.isDark(r, c) || isFinderZone(r, c) || isCenterCutout(r, c)) continue;
+          drawRoundRectPath(ctx, qrX + c * cell + dotOffset, qrY + r * cell + dotOffset, dotSize, dotSize, dotRadius);
+          ctx.fill();
         }
-
-        // 3-2) 3개 모서리 파인더(눈)를 모던한 둥근 이중 프레임으로 렌더링
-        const drawFinderEye = (startRow, startCol) => {
-          const x = qrX + startCol * cell;
-          const y = qrY + startRow * cell;
-          const outer = 7 * cell;
-
-          drawRoundRectPath(ctx, x, y, outer, outer, cell * 1.9);
-          ctx.fillStyle = theme.eyeOuter;
-          ctx.fill();
-
-          drawRoundRectPath(ctx, x + cell, y + cell, 5 * cell, 5 * cell, cell * 1.25);
-          ctx.fillStyle = "#FFFFFF";
-          ctx.fill();
-
-          drawRoundRectPath(ctx, x + 2 * cell, y + 2 * cell, 3 * cell, 3 * cell, cell * 0.9);
-          ctx.fillStyle = theme.eyeInner;
-          ctx.fill();
-        };
-
-        drawFinderEye(0, 0);
-        drawFinderEye(0, count - 7);
-        drawFinderEye(count - 7, 0);
-
-        // 3-3) 중앙 K 엠블럼 배지
-        if (useCenterBadge) {
-          const outerBadge = qrSize * 0.235;
-          const innerBadge = qrSize * 0.185;
-          const cx = qrX + qrSize / 2;
-          const cy = qrY + qrSize / 2;
-
-          drawRoundRectPath(ctx, cx - outerBadge / 2, cy - outerBadge / 2, outerBadge, outerBadge, 26);
-          ctx.fillStyle = "#FFFFFF";
-          ctx.fill();
-
-          drawRoundRectPath(ctx, cx - innerBadge / 2, cy - innerBadge / 2, innerBadge, innerBadge, 20);
-          ctx.fillStyle = theme.badgeBg;
-          ctx.fill();
-
-          ctx.fillStyle = theme.badgeText;
-          ctx.font = '900 54px "Inter", sans-serif';
-          ctx.textAlign = "center";
-          ctx.textBaseline = "middle";
-          ctx.fillText(NAV_BRAND.slice(0, 1), cx, cy + 3);
-        }
-      } else {
-        // 3차 최후 폴백: 외부 QR 이미지 서버로 캔버스에 그리기
-        const fallbackImg = new Image();
-        fallbackImg.crossOrigin = "anonymous";
-        fallbackImg.onload = () => { ctx.drawImage(fallbackImg, qrX, qrY, qrSize, qrSize); };
-        fallbackImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=500x500&margin=0&data=${encodeURIComponent(safeUrl)}`;
       }
 
-      // 4) 하단 스캔 안내 문구 & 도메인 주소
+      const drawFinderEye = (startRow, startCol) => {
+        const x = qrX + startCol * cell;
+        const y = qrY + startRow * cell;
+        const outer = 7 * cell;
+        drawRoundRectPath(ctx, x, y, outer, outer, cell * 1.9);
+        ctx.fillStyle = theme.eyeOuter;
+        ctx.fill();
+        drawRoundRectPath(ctx, x + cell, y + cell, 5 * cell, 5 * cell, cell * 1.25);
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fill();
+        drawRoundRectPath(ctx, x + 2 * cell, y + 2 * cell, 3 * cell, 3 * cell, cell * 0.9);
+        ctx.fillStyle = theme.eyeInner;
+        ctx.fill();
+      };
+      drawFinderEye(0, 0);
+      drawFinderEye(0, count - 7);
+      drawFinderEye(count - 7, 0);
+
+      if (useCenterBadge) {
+        const outerBadge = qrSize * 0.235;
+        const innerBadge = qrSize * 0.185;
+        const cx = qrX + qrSize / 2;
+        const cy = qrY + qrSize / 2;
+        drawRoundRectPath(ctx, cx - outerBadge / 2, cy - outerBadge / 2, outerBadge, outerBadge, 26);
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fill();
+        drawRoundRectPath(ctx, cx - innerBadge / 2, cy - innerBadge / 2, innerBadge, innerBadge, 20);
+        ctx.fillStyle = theme.badgeBg;
+        ctx.fill();
+        ctx.fillStyle = theme.badgeText;
+        ctx.font = '900 54px "Inter", sans-serif';
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(NAV_BRAND.slice(0, 1), cx, cy + 3);
+      }
+
       ctx.fillStyle = theme.headerText;
       ctx.font = '900 26px "Noto Sans KR", "Inter", sans-serif';
       ctx.textAlign = "center";
@@ -1959,12 +2923,25 @@
       ctx.fillText("카메라로 스캔해서 바로 참여하세요", W / 2, 788);
 
       const cleanDisplayUrl = safeUrl.replace(/^https?:\/\//i, "").replace(/\/$/, "");
-      const clippedUrl = cleanDisplayUrl.length > 36 ? cleanDisplayUrl.slice(0, 35) + "…" : cleanDisplayUrl;
+      const clippedUrl = cleanDisplayUrl.length > 38 ? cleanDisplayUrl.slice(0, 37) + "…" : cleanDisplayUrl;
       ctx.fillStyle = theme.footerSub;
-      ctx.font = '700 18px "JetBrains Mono", monospace';
+      ctx.font = '700 17px "JetBrains Mono", monospace';
       ctx.fillText(clippedUrl, W / 2, 830);
 
       qrBox.appendChild(canvas);
+    }
+
+    function openQrModalFor(url, orgLabel, themeKey = "yellow") {
+      currentQrOrgLabel = orgLabel || NAV_BRAND;
+      currentQrTheme = QR_POSTER_THEMES[themeKey] ? themeKey : "yellow";
+      document.getElementById("qrOrgTag").textContent = currentQrOrgLabel;
+      document.getElementById("qrModalHeading").textContent = "기관 전용 QR 코드";
+      qrUrlInput.value = url;
+      qrHelpText.textContent = "QR 포스터를 클릭하면 빔프로젝터용 전체화면으로 크게 띄울 수 있습니다.";
+      updateQrThemeButtons();
+      renderQr(url);
+      qrModal.classList.remove("hidden");
+      qrModal.classList.add("flex");
     }
 
     function closeQrModal() {
@@ -1977,28 +2954,24 @@
       if (!btn) return;
       currentQrTheme = btn.dataset.qrTheme;
       updateQrThemeButtons();
-      renderQr(qrUrlInput.value.trim() || window.location.href);
+      renderQr(qrUrlInput.value.trim());
     });
 
-    // QR 포스터 클릭 시 빔프로젝터용 전체화면 라이트박스로 크게 보기
     qrBox.addEventListener("click", () => {
       const c = qrBox.querySelector("canvas");
-      if (!c) return;
-      lightboxImg.src = c.toDataURL("image/png");
+      const img = qrBox.querySelector("img");
+      if (c) lightboxImg.src = c.toDataURL("image/png");
+      else if (img) lightboxImg.src = img.src;
+      else return;
       lightbox.classList.remove("hidden");
       lightbox.classList.add("flex");
     });
 
     document.getElementById("qrOpenBtn").addEventListener("click", () => {
-      const url = window.location.href;
-      qrUrlInput.value = url;
-      qrHelpText.textContent = (url.startsWith("file://") || url.startsWith("about:"))
-        ? "현재 미리보기/로컬 환경입니다. 배포된 웹 주소를 입력하고 [적용]을 눌러 포스터 QR을 만드세요."
-        : "QR 포스터를 클릭하면 빔프로젝터용 전체화면으로 크게 띄울 수 있습니다.";
-      updateQrThemeButtons();
-      renderQr(url);
-      qrModal.classList.remove("hidden");
-      qrModal.classList.add("flex");
+      const url = getBoardShareUrl(currentBoardId || "default");
+      const orgName = (currentBoardMeta && currentBoardMeta.org_name) || NAV_BRAND;
+      const themeKey = (currentBoardMeta && CARD_THEMES[currentBoardMeta.accent] && CARD_THEMES[currentBoardMeta.accent].qrTheme) || "yellow";
+      openQrModalFor(url, orgName, themeKey);
     });
     document.getElementById("qrUpdateBtn").addEventListener("click", () => {
       if (qrUrlInput.value.trim()) { renderQr(qrUrlInput.value.trim()); showToast("QR 포스터를 갱신했습니다."); }
@@ -2009,28 +2982,113 @@
     });
     document.getElementById("downloadQrBtn").addEventListener("click", () => {
       const c = qrBox.querySelector("canvas");
-      if (!c) return;
-      const a = document.createElement("a");
-      a.href = c.toDataURL("image/png");
-      a.download = `kiseboard-qr-${currentQrTheme}.png`;
-      a.click();
+      const img = qrBox.querySelector("img");
+      if (c) {
+        const a = document.createElement("a");
+        a.href = c.toDataURL("image/png");
+        a.download = `kiseboard-qr-${currentBoardId || "org"}-${currentQrTheme}.png`;
+        a.click();
+      } else if (img) {
+        window.open(img.src, "_blank", "noopener");
+      }
     });
     document.getElementById("closeQrBtn").addEventListener("click", closeQrModal);
     qrModal.addEventListener("click", (e) => { if (e.target === qrModal) closeQrModal(); });
     lightbox.addEventListener("click", () => { lightbox.classList.add("hidden"); lightbox.classList.remove("flex"); });
 
+    // =========================================================================
+    // 구글 시트 연동 진단 모달
+    // =========================================================================
+    function openDiagModal() {
+      diagUrlInput.value = getActiveApiUrl();
+      diagResultBox.textContent = isDemoMode()
+        ? "현재 API_URL이 비어 있어 [미리보기 모드]로 동작 중입니다.\nApps Script 배포 주소(.../exec)를 입력하고 [연결 테스트]를 눌러 보세요."
+        : "현재 설정된 주소로 구글 시트 연결을 점검할 수 있습니다.\n[연결 테스트] 버튼을 눌러 응답을 확인해 보세요.";
+      diagModal.classList.remove("hidden");
+      diagModal.classList.add("flex");
+    }
+    function closeDiagModal() {
+      diagModal.classList.add("hidden");
+      diagModal.classList.remove("flex");
+    }
+    document.getElementById("diagOpenBtn").addEventListener("click", openDiagModal);
+    document.getElementById("closeDiagBtn").addEventListener("click", closeDiagModal);
+    diagModal.addEventListener("click", (e) => { if (e.target === diagModal) closeDiagModal(); });
+
+    document.getElementById("diagTestBtn").addEventListener("click", async () => {
+      const url = diagUrlInput.value.trim();
+      if (!url) {
+        diagResultBox.textContent = "오류: Apps Script 웹 앱 주소(https://script.google.com/macros/s/.../exec)를 입력해 주세요.";
+        return;
+      }
+      if (!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec(\?.*)?$/i.test(url)) {
+        diagResultBox.textContent = "주소 형식 오류!\n복사한 주소가 '/exec'로 끝나는지 확인해 주세요.";
+        return;
+      }
+      diagResultBox.textContent = "구글 시트 서버에 연결 테스트 중...";
+      try {
+        const sep = url.includes("?") ? "&" : "?";
+        const res = await fetch(`${url}${sep}mode=hub`, { method: "GET", redirect: "follow" });
+        const json = await parseAppsScriptResponse(res);
+        if (!json.ok) throw new Error(json.error || "스크립트 내부 오류");
+
+        if (!String(API_URL || "").trim()) safeStorageSet(API_OVERRIDE_KEY, url);
+        updateConnectionBadge("ok");
+        if (currentView === "hub") await loadHubData({ silent: true });
+        else await loadBoardData({ background: false, silent: true });
+
+        diagResultBox.textContent = `연결 성공!\n기관 보드: ${(json.boards || []).length}개 / 전체 카드: ${(json.stats && json.stats.totalPosts) || 0}개\n\n※ 모든 참여자에게 적용하려면 index.html의 API_URL에도 이 주소를 넣어 배포하세요.`;
+        showToast("구글 시트 연동 성공!");
+      } catch (err) {
+        updateConnectionBadge("error");
+        diagResultBox.textContent = "연결 실패:\n" + ((err && err.message) || "네트워크/권한 오류") + "\n\n[해결 체크]\n1. Apps Script에 새 Code.gs 덮어쓰기 & 저장\n2. [testSetup] 함수 1회 실행\n3. [배포 관리 → 수정 → 버전: 새 버전 / 액세스: 모든 사용자] 배포";
+      }
+    });
+
+    document.getElementById("diagResetBtn").addEventListener("click", () => {
+      safeStorageSet(API_OVERRIDE_KEY, "");
+      diagUrlInput.value = getActiveApiUrl();
+      updateConnectionBadge();
+      if (currentView === "hub") loadHubData({ silent: true });
+      else loadBoardData({ background: false, silent: true });
+      diagResultBox.textContent = "브라우저 테스트 주소를 초기화하고 코드 기본값으로 복원했습니다.";
+    });
+
+    // 검색 & 새로고침
     searchInput.addEventListener("input", renderBoard);
-    document.getElementById("refreshBtn").addEventListener("click", () => loadPosts({ background: false, silent: false }));
+    document.getElementById("refreshBtn").addEventListener("click", () => {
+      if (currentView === "hub") loadHubData({ silent: false });
+      else loadBoardData({ background: false, silent: false });
+    });
 
-    // 앱 시작
-    initCategories();
-    applyLayout(currentLayout);
-    loadPosts({ background: false, silent: true });
+    // =========================================================================
+    // 앱 초기화 (URL 파라미터 ?board=기관코드 유무에 따라 허브 또는 기관 보드 진입)
+    // =========================================================================
+    try {
+      document.getElementById("navBrandText").textContent = NAV_BRAND;
+      updateConnectionBadge();
+      updateAdminAuthUi();
+      applyLayout(currentLayout);
 
-    if (!IS_DEMO && POLL_INTERVAL_SEC > 0) {
+      let initialBoard = "";
+      try {
+        initialBoard = new URLSearchParams(window.location.search).get("board") || "";
+      } catch {}
+
+      if (initialBoard.trim()) {
+        navigateToBoard(initialBoard.trim(), false);
+      } else {
+        navigateToHub(false);
+      }
+    } catch (initErr) {
+      console.error("Init error:", initErr);
+      showToast("초기화 오류: " + initErr.message);
+    }
+
+    if (POLL_INTERVAL_SEC > 0) {
       setInterval(() => {
-        if (writeModal.classList.contains("hidden") && presentOverlay.classList.contains("hidden")) {
-          loadPosts({ background: true, silent: true });
+        if (!isDemoMode() && currentView === "board" && writeModal.classList.contains("hidden") && presentOverlay.classList.contains("hidden")) {
+          loadBoardData({ background: true, silent: true });
         }
       }, POLL_INTERVAL_SEC * 1000);
     }
