@@ -383,7 +383,7 @@
       </div>
       <p id="pinModalDesc" class="text-xs sm:text-sm text-white/65 mb-4">삭제하려면 관리자 비밀번호를 입력하세요.</p>
       <form id="pinForm" class="space-y-3">
-        <input id="pinInput" type="password" inputmode="numeric" placeholder="관리자 비밀번호 (미리보기: 1234)" required class="w-full px-4 py-2.5 rounded-lg border border-white/20 bg-black focus:border-[#FF3B00] text-sm text-white outline-none" />
+        <input id="pinInput" type="password" placeholder="관리자 비밀번호 입력" required class="w-full px-4 py-2.5 rounded-lg border border-white/20 bg-black focus:border-[#FF3B00] text-sm text-white outline-none" />
         <div class="grid grid-cols-2 gap-2">
           <button id="cancelPinBtn" type="button" class="py-2.5 rounded-lg border border-white/20 hover:bg-white/10 text-sm font-bold text-white/80">취소</button>
           <button id="confirmPinBtn" type="submit" class="py-2.5 rounded-lg bg-[#FF3B00] hover:bg-[#ff5a26] text-black text-sm font-black">삭제하기</button>
@@ -406,7 +406,8 @@
     const NAV_BRAND = "KISEBOARD";
     const BOARD_TITLE_HTML = '우리들의 생각과 <span class="inline-block px-2.5 py-0.5 rounded-lg bg-[#FF3B00] text-black -rotate-1">결과물</span>을<br class="hidden sm:inline" /> 공유해보자';
     const BOARD_SUBTITLE = "사진, 영상, 음악, 문서, 링크를 QR 스캔 한 번으로 바로 올리고 서로의 카드에 댓글로 피드백을 남겨 보세요.";
-    const API_URL = "https://script.google.com/macros/s/AKfycbytIGs5P7pEenNjLI73g89m0Zxgr898LxNDOMxYCYMKhr2RzxFH3SolWqB9UfaSaGje/exec"
+    const API_URL = "https://script.google.com/macros/s/AKfycbytIGs5P7pEenNjLI73g89m0Zxgr898LxNDOMxYCYMKhr2RzxFH3SolWqB9UfaSaGje/exec
+"
     const CATEGORIES = ["작품공유", "레퍼런스", "자료실", "한마디"];
     const MAX_FILE_MB = 20;
     const POLL_INTERVAL_SEC = 20;
